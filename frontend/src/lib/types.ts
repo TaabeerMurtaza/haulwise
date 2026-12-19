@@ -71,18 +71,25 @@ export interface HeatmapPoint {
   lat: number;
   lon: number;
   risk_by_hour: RiskClass[];
+  wind_mph_by_hour: number[];
+  rain_in_hr_by_hour: number[];
+  snow_in_hr_by_hour: number[];
 }
 
 export interface HeatmapResponse {
   generated_at: string;
+  departure_at: string;
+  arrival_at: string;
   hour_labels: string[];
   points: HeatmapPoint[];
 }
 
 export interface HeatmapRequest {
   load_weight_lb: number;
+  departure_at: string;
   routes: Array<{
     id: string;
+    eta: string;
     geometry: RouteResult["geometry"];
   }>;
 }

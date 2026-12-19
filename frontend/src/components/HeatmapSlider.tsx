@@ -1,11 +1,13 @@
 interface HeatmapSliderProps {
   hour: number;
+  hourCount: number;
   hourLabel: string;
   onChange: (hour: number) => void;
 }
 
 export function HeatmapSlider({
   hour,
+  hourCount,
   hourLabel,
   onChange,
 }: HeatmapSliderProps) {
@@ -22,7 +24,7 @@ export function HeatmapSlider({
         <input
           type="range"
           min={0}
-          max={48}
+          max={Math.max(hourCount - 1, 0)}
           step={1}
           value={hour}
           onChange={(event) => onChange(Number(event.target.value))}

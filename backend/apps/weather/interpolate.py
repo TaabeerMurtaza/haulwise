@@ -60,6 +60,11 @@ def weather_at(series: HourlySeries, when: datetime) -> WeatherAtTime:
     raise ValueError("unable to interpolate weather for the requested time")
 
 
-def hour_range(start: datetime, hours: int) -> list[datetime]:
-    start_utc = _as_utc(start).replace(minute=0, second=0, microsecond=0)
-    return [start_utc + timedelta(hours=offset) for offset in range(hours + 1)]
+def hours_between(start: datetime, end: datetime) -> list[datetime]:
+    cursor = _as_utc(start).replace(minute=0, second=0, microsecond=0)
+    last = _as_utc(end).replace(minute=0, second=0, microsecond=0)
+    hours: list[datetime] = []
+    while cursor <= last:
+        hours.append(cursor)
+        cursor += timedelta(hours=1)
+    return hours

@@ -183,12 +183,15 @@ def test_plan_requests_forecast_days_through_arrival(client):
 
 
 @pytest.mark.django_db
-def test_heatmap_returns_49_hourly_risk_values(client):
+def test_heatmap_returns_trip_window_hours_and_weather(client):
+    now = datetime(2026, 12, 19, 15, tzinfo=timezone.utc)
     payload = {
         "load_weight_lb": 36000,
+        "departure_at": "2026-12-20T08:00:00-06:00",
         "routes": [
             {
                 "id": "route-1",
+                "eta": "2026-12-20T23:00:00-06:00",
                 "geometry": {
                     "type": "LineString",
                     "coordinates": [[-87.6298, 41.8781], [-96.7970, 32.7767]],
@@ -197,16 +200,58 @@ def test_heatmap_returns_49_hourly_risk_values(client):
         ],
     }
 
-    with patch(
-        "apps.routing.planner.fetch_hourly",
-        side_effect=lambda coords, forecast_days=3: [
-            _series(hours=72) for _ in coords
-        ],
+    with (
+        patch("apps.routing.planner.current_time", return_value=now),
+        patch(
+            "apps.routing.planner.fetch_hourly",
+            side_effect=lambda coords, forecast_days=3: [
+                _series(hours=72) for _ in coords
+            ],
+        ),
     ):
         response = client.post("/api/heatmap", payload, format="json")
 
     assert response.status_code == 200
     body = response.json()
-    assert len(body["hour_labels"]) == 49
+    assert body["hour_labels"][0] == "2026-12-20T13:00:00Z"
+    assert body["hour_labels"][-1] == "2026-12-21T06:00:00Z"
+    assert len(body["hour_labels"]) == 18
     assert body["points"]
-    assert len(body["points"][0]["risk_by_hour"]) == 49
+    point = body["points"][0]
+    assert len(point["risk_by_hour"]) == 18
+    assert len(point["wind_mph_by_hour"]) == 18
+    assert len(point["rain_in_hr_by_hour"]) == 18
+    assert len(point["snow_in_hr_by_hour"]) == 18
+
+
+@pytest.mark.django_db
+def test_heatmap_starts_at_the_current_hour_when_departure_is_soon(client):
+    now = datetime(2026, 12, 19, 15, 10, tzinfo=timezone.utc)
+    payload = {
+        "load_weight_lb": 36000,
+        "departure_at": "2026-12-19T15:40:00Z",
+        "routes": [
+            {
+                "id": "route-1",
+                "eta": "2026-12-19T20:00:00Z",
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[-87.6298, 41.8781], [-96.7970, 32.7767]],
+                },
+            }
+        ],
+    }
+
+    with (
+        patch("apps.routing.planner.current_time", return_value=now),
+        patch(
+            "apps.routing.planner.fetch_hourly",
+            side_effect=lambda coords, forecast_days=3: [
+                _series(hours=72) for _ in coords
+            ],
+        ),
+    ):
+        response = client.post("/api/heatmap", payload, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["hour_labels"][0] == "2026-12-19T15:00:00Z"

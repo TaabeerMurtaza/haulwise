@@ -20,7 +20,7 @@ from apps.weather.horizon import (
     departure_limit,
     forecast_days_for,
 )
-from apps.weather.interpolate import hour_range, weather_at
+from apps.weather.interpolate import hours_between, weather_at
 from apps.weather.timezone import timezone_name
 
 ROUTE_LABELS = ["Route A", "Route B", "Route C"]
@@ -243,6 +243,16 @@ def build_plan(payload: dict) -> dict:
     }
 
 
+def _parse_instant(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except (TypeError, ValueError) as exc:
+        raise PlanError("Invalid time", 400, {"time": "must be ISO-8601"}) from exc
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 def validate_heatmap_payload(payload: dict) -> dict:
     fields: dict[str, str] = {}
     try:
@@ -252,32 +262,63 @@ def validate_heatmap_payload(payload: dict) -> dict:
     except (TypeError, ValueError):
         fields["load_weight_lb"] = "must be a number greater than 0"
         load = 0
+    if not payload.get("departure_at"):
+        fields["departure_at"] = "required"
     routes = payload.get("routes")
     if not isinstance(routes, list) or not routes:
         fields["routes"] = "required"
+    elif any(not route.get("eta") for route in routes if isinstance(route, dict)):
+        fields["routes"] = "each route needs an eta"
     if fields:
         raise PlanError("Validation failed", 400, fields)
-    return {"load_weight_lb": load, "routes": routes}
+    return {
+        "load_weight_lb": load,
+        "departure_at": payload["departure_at"],
+        "routes": routes,
+    }
+
+
+def trip_hour_window(
+    departure: datetime,
+    arrival: datetime,
+    now: datetime,
+) -> tuple[datetime, datetime]:
+    start = departure - timedelta(hours=1)
+    if departure - now < timedelta(hours=1):
+        start = now
+    end = min(arrival + timedelta(hours=1), arrival_limit(now))
+    return start, end
 
 
 def build_heatmap(payload: dict) -> dict:
     data = validate_heatmap_payload(payload)
     geometries: list[list[Coord]] = []
+    arrivals: list[datetime] = []
     for route in data["routes"]:
         coordinates = route.get("geometry", {}).get("coordinates") or []
         geometries.append([(float(lon), float(lat)) for lon, lat in coordinates])
+        arrivals.append(_parse_instant(route["eta"]))
 
+    now = current_time()
+    departure = _parse_instant(data["departure_at"])
+    latest_eta = max(arrivals)
+    if latest_eta > arrival_limit(now):
+        raise PlanError(FORECAST_LIMIT_MESSAGE, 400, {"departure_at": "trip ends too late"})
+
+    start, end = trip_hour_window(departure, latest_eta, now)
     points = corridor_grid(geometries)
     try:
-        series_list = fetch_hourly(points)
+        series_list = fetch_hourly(points, forecast_days=forecast_days_for(end, now))
     except Exception as exc:
         raise PlanError("Weather service failed", 502) from exc
 
-    now = datetime.now(timezone.utc)
-    hours = hour_range(now, 48)
+    hours = hours_between(start, end)
     heatmap_points = []
     for point, series in zip(points, series_list):
         risks = []
+        winds = []
+        rains = []
+        snows = []
         for hour in hours:
             weather = weather_at(series, hour)
             risks.append(
@@ -288,16 +329,24 @@ def build_heatmap(payload: dict) -> dict:
                     data["load_weight_lb"],
                 )
             )
+            winds.append(round(weather.wind_mph, 2))
+            rains.append(round(weather.rain_in_hr, 3))
+            snows.append(round(weather.snow_in_hr, 3))
         heatmap_points.append(
             {
                 "lat": point[1],
                 "lon": point[0],
                 "risk_by_hour": risks,
+                "wind_mph_by_hour": winds,
+                "rain_in_hr_by_hour": rains,
+                "snow_in_hr_by_hour": snows,
             }
         )
 
     return {
         "generated_at": now.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "departure_at": departure.isoformat(),
+        "arrival_at": latest_eta.isoformat(),
         "hour_labels": [
             hour.replace(microsecond=0).isoformat().replace("+00:00", "Z") for hour in hours
         ],

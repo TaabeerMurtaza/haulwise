@@ -99,6 +99,8 @@ const HEATMAP_RESPONSE = {
   hour_labels: Array.from({ length: 49 }, (_, hour) =>
     new Date(Date.UTC(2026, 11, 19, 13 + hour)).toISOString().replace(".000Z", "Z"),
   ),
+  departure_at: "2026-12-20T08:00:00-06:00",
+  arrival_at: "2026-12-20T23:00:00-06:00",
   points: [
     {
       lat: 41.88,
@@ -106,6 +108,9 @@ const HEATMAP_RESPONSE = {
       risk_by_hour: Array.from({ length: 49 }, (_, hour) =>
         hour === 12 ? "high" : "low",
       ),
+      wind_mph_by_hour: Array.from({ length: 49 }, () => 18),
+      rain_in_hr_by_hour: Array.from({ length: 49 }, () => 0),
+      snow_in_hr_by_hour: Array.from({ length: 49 }, () => 0),
     },
   ],
 };
@@ -185,6 +190,13 @@ describe("App", () => {
     expect(fetch).toHaveBeenCalledWith(
       "/api/plan",
       expect.objectContaining({ method: "POST" }),
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/heatmap",
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringContaining("departure_at"),
+      }),
     );
   });
 

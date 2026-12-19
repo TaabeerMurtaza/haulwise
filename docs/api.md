@@ -88,8 +88,13 @@ Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
 ```json
 {
   "load_weight_lb": 36000,
+  "departure_at": "2026-12-20T08:00:00-06:00",
   "routes": [
-    { "id": "route-1", "geometry": { "type": "LineString", "coordinates": [] } }
+    {
+      "id": "route-1",
+      "eta": "2026-12-20T23:00:00-06:00",
+      "geometry": { "type": "LineString", "coordinates": [] }
+    }
   ]
 }
 ```
@@ -99,18 +104,23 @@ Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
 ```json
 {
   "generated_at": "2026-12-19T15:00:00Z",
-  "hour_labels": ["2026-12-19T15:00:00Z", "2026-12-19T16:00:00Z"],
+  "departure_at": "2026-12-20T14:00:00+00:00",
+  "arrival_at": "2026-12-21T05:00:00+00:00",
+  "hour_labels": ["2026-12-20T13:00:00Z", "2026-12-20T14:00:00Z"],
   "points": [
     {
       "lat": 41.88,
       "lon": -87.63,
-      "risk_by_hour": ["low", "low", "moderate"]
+      "risk_by_hour": ["low", "low", "moderate"],
+      "wind_mph_by_hour": [18.2, 19.0, 22.4],
+      "rain_in_hr_by_hour": [0.0, 0.0, 0.12],
+      "snow_in_hr_by_hour": [0.0, 0.0, 0.0]
     }
   ]
 }
 ```
 
-`risk_by_hour` has length 49 (hours 0 through 48 inclusive). The client slider indexes this array. No extra weather fetch is required when the slider moves.
+Hours run from one hour before departure through one hour after the latest route arrival. If departure is less than one hour away, the first hour is the current hour. The client slider indexes these arrays. No extra weather fetch is required when the slider moves.
 
 ## GET /api/places
 

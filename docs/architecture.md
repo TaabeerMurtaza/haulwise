@@ -8,7 +8,7 @@ Haulwise is a React + Django application. The browser collects trip inputs and r
 2. The driver submits departure time, load weight, and sample interval.
 3. `POST /api/plan` uses the selected coordinates, or geocodes a typed place name, then requests three routes, samples checkpoints, fetches weather at each estimated arrival time, classifies risk, and ranks the routes. Departure must be within 14 days, and the trip must finish within 15 days. The weather request asks only for the forecast days needed to cover arrival, up to 15.
 4. The UI draws the routes, checkpoints, and summaries.
-5. `POST /api/heatmap` builds a corridor grid and returns hourly risk for the next 48 hours. The slider reads cached values and does not refetch.
+5. `POST /api/heatmap` builds a corridor grid and returns hourly risk from one hour before departure through one hour after the latest arrival. The slider reads cached values and does not refetch.
 
 ## Services
 
@@ -49,4 +49,4 @@ Checkpoints are placed at mile 0, every N miles, and at the destination. N is 10
 
 ## Heatmap
 
-The corridor is the union of the three routes buffered by 25 miles. Grid points are classified for each hour from the request time through hour 48. Load rules apply. The client stores the full hourly series and updates the map from the slider index.
+The corridor is the union of the three routes buffered by 25 miles. Grid points are classified for each hour of the trip window, including one hour before departure and one hour after the latest arrival. If departure is less than one hour away, the window starts at the current hour. Load rules apply. The client stores the full hourly series and updates the map from the slider index.

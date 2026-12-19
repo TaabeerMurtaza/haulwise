@@ -2,7 +2,7 @@
 
 Weather-aware truck routing. Haulwise helps a driver compare three routes using weather risk, load weight, and travel time, then recommends the safest option.
 
-The app takes origin, destination, departure date/time, and load weight. Origin and destination use place autocomplete, and origin can use the current location. Departure can be up to 14 days ahead, and the trip must finish within 15 days. It samples weather along each route at the truck’s estimated arrival time, scores checkpoints with wind, rain, snow, and load rules, and shows the result on a map with a 0–48 hour corridor heatmap.
+The app takes origin, destination, departure date/time, and load weight. Origin and destination use place autocomplete, and origin can use the current location. Departure can be up to 14 days ahead, and the trip must finish within 15 days. It samples weather along each route at the truck’s estimated arrival time, scores checkpoints with wind, rain, snow, and load rules, and shows the result on a map with a corridor heatmap for the trip window.
 
 ## Stack
 

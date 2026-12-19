@@ -31,8 +31,10 @@ export function PlannerPage() {
       try {
         const heatmapResult = await requestHeatmap({
           load_weight_lb: result.load_weight_lb,
+          departure_at: result.departure_at,
           routes: result.routes.map((route) => ({
             id: route.id,
+            eta: route.eta,
             geometry: route.geometry,
           })),
         });
@@ -96,6 +98,7 @@ export function PlannerPage() {
           {heatmap ? (
             <HeatmapSlider
               hour={heatmapHour}
+              hourCount={heatmap.hour_labels.length}
               hourLabel={hourLabel}
               onChange={setHeatmapHour}
             />
