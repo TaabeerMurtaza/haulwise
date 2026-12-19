@@ -11,4 +11,4 @@ npm test
 npm run build
 ```
 
-The dev server proxies `/api` to `http://localhost:8000`.
+The dev server proxies `/api` to `http://localhost:8080`.

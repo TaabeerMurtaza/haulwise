@@ -1,6 +1,6 @@
 # API
 
-Base URL (local): `http://localhost:8000`
+Base URL (local): `http://localhost:8080`
 
 All bodies are JSON. Times in responses are ISO-8601 with offset.
 
