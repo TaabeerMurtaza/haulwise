@@ -9,7 +9,11 @@ import Map, {
 import type { FeatureCollection, LineString, Point } from "geojson";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { formatDateTime } from "../lib/format";
-import { buildHeatmapImage, nearestHeatmapPoint } from "../lib/heatmapField";
+import {
+  createHeatmapField,
+  nearestHeatmapPoint,
+  paintHeatmapImage,
+} from "../lib/heatmapField";
 import { RISK_COLOR, RISK_LABEL, ROUTE_COLOR } from "../lib/risk";
 import { pointAlongRoute, tripProgress } from "../lib/tripClock";
 import type {
@@ -100,12 +104,16 @@ export function RouteMap({
     [routes, selectedRouteId],
   );
 
+  const heatmapField = useMemo(
+    () => createHeatmapField(heatmapPoints, routes),
+    [heatmapPoints, routes],
+  );
   const heatmapImage = useMemo(
     () =>
-      heatmapVisible
-        ? buildHeatmapImage(heatmapPoints, heatmapHour, routes)
+      heatmapVisible && heatmapField
+        ? paintHeatmapImage(heatmapField, heatmapHour)
         : null,
-    [heatmapHour, heatmapPoints, heatmapVisible, routes],
+    [heatmapField, heatmapHour, heatmapVisible],
   );
 
   const checkpointCollection = useMemo<FeatureCollection<Point>>(
@@ -154,27 +162,32 @@ export function RouteMap({
 
   function showCheckpoint(event: MapMouseEvent) {
     const feature = event.features?.[0];
-    if (feature && feature.geometry.type === "Point") {
-      const [longitude, latitude] = feature.geometry.coordinates;
-      const properties = feature.properties ?? {};
-      setPopup({
-        longitude,
-        latitude,
-        checkpoint: {
-          mile: Number(properties.mile),
-          lat: latitude,
-          lon: longitude,
-          arrival_at: String(properties.arrival_at),
-          wind_mph: Number(properties.wind_mph),
-          rain_in_hr: Number(properties.rain_in_hr),
-          snow_in_hr: Number(properties.snow_in_hr),
-          risk: properties.risk as RiskClass,
-          risk_drivers: [],
-        },
-      });
+    if (!feature || feature.geometry.type !== "Point") {
       return;
     }
+    const [longitude, latitude] = feature.geometry.coordinates;
+    const properties = feature.properties ?? {};
+    setPopup({
+      longitude,
+      latitude,
+      checkpoint: {
+        mile: Number(properties.mile),
+        lat: latitude,
+        lon: longitude,
+        arrival_at: String(properties.arrival_at),
+        wind_mph: Number(properties.wind_mph),
+        rain_in_hr: Number(properties.rain_in_hr),
+        snow_in_hr: Number(properties.snow_in_hr),
+        risk: properties.risk as RiskClass,
+        risk_drivers: [],
+      },
+    });
+  }
 
+  function showCorridorWeather(event: MapMouseEvent) {
+    if (!event.originalEvent.shiftKey) {
+      return;
+    }
     if (!heatmapVisible || heatmapPoints.length === 0) {
       return;
     }
@@ -216,7 +229,7 @@ export function RouteMap({
         mapStyle="mapbox://styles/mapbox/light-v11"
         interactiveLayerIds={["checkpoint-circles"]}
         onClick={showCheckpoint}
-        onMouseMove={showCheckpoint}
+        onMouseMove={showCorridorWeather}
         cursor={popup ? "pointer" : "grab"}
       >
         {heatmapImage ? (
@@ -270,15 +283,13 @@ export function RouteMap({
         {truck ? (
           <Marker longitude={truck.lon} latitude={truck.lat} anchor="center">
             <span
-              className="truck-marker"
-              style={{ transform: `rotate(${truck.bearing - 90}deg)` }}
+              className="heading-marker"
+              style={{ transform: `rotate(${truck.bearing}deg)` }}
               aria-label="Truck location"
             >
-              <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-                <rect x="3" y="12" width="16" height="10" rx="2" fill="#10233f" />
-                <path d="M19 14h6l4 5v3h-10z" fill="#1f4e79" />
-                <circle cx="9" cy="23" r="2.4" fill="#f4f7fb" stroke="#10233f" />
-                <circle cx="23" cy="23" r="2.4" fill="#f4f7fb" stroke="#10233f" />
+              <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
+                <circle cx="24" cy="24" r="15" fill="#1a73e8" stroke="#ffffff" strokeWidth="3" />
+                <path d="M24 11.5 33.5 32 24 27.2 14.5 32Z" fill="#ffffff" />
               </svg>
             </span>
           </Marker>

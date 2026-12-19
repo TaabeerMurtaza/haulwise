@@ -142,6 +142,28 @@ function hexToRgb(hex: string): [number, number, number] {
   ];
 }
 
+export interface HeatmapField {
+  coordinates: [[number, number], [number, number], [number, number], [number, number]];
+  riskByHour: Uint8Array[];
+}
+
+const RISK_INDEX: Record<RiskClass, number> = {
+  low: 1,
+  moderate: 2,
+  high: 3,
+  severe: 4,
+  no_travel: 5,
+};
+
+const INDEX_RISK: RiskClass[] = [
+  "low",
+  "low",
+  "moderate",
+  "high",
+  "severe",
+  "no_travel",
+];
+
 export function corridorBounds(
   routes: RouteResult[],
 ): [[number, number], [number, number]] | null {
@@ -168,17 +190,68 @@ export function corridorBounds(
   ];
 }
 
-export function buildHeatmapImage(
+export function createHeatmapField(
   points: HeatmapPoint[],
-  hour: number,
   routes: RouteResult[],
-): { url: string; coordinates: [[number, number], [number, number], [number, number], [number, number]] } | null {
+): HeatmapField | null {
   const bounds = corridorBounds(routes);
   if (!bounds || points.length === 0) {
     return null;
   }
 
   const [[west, south], [east, north]] = bounds;
+  const hourCount = points[0]?.risk_by_hour.length ?? 0;
+  const corridor = new Uint8Array(GRID_SIZE * GRID_SIZE);
+  const latitudes = new Float64Array(GRID_SIZE);
+  const longitudes = new Float64Array(GRID_SIZE);
+
+  for (let index = 0; index < GRID_SIZE; index += 1) {
+    latitudes[index] = north - ((north - south) * index) / (GRID_SIZE - 1);
+    longitudes[index] = west + ((east - west) * index) / (GRID_SIZE - 1);
+  }
+
+  for (let y = 0; y < GRID_SIZE; y += 1) {
+    for (let x = 0; x < GRID_SIZE; x += 1) {
+      corridor[y * GRID_SIZE + x] = inCorridor(
+        latitudes[y],
+        longitudes[x],
+        routes,
+      )
+        ? 1
+        : 0;
+    }
+  }
+
+  const riskByHour = Array.from({ length: hourCount }, (_, hour) => {
+    const risks = new Uint8Array(GRID_SIZE * GRID_SIZE);
+    for (let y = 0; y < GRID_SIZE; y += 1) {
+      for (let x = 0; x < GRID_SIZE; x += 1) {
+        const cell = y * GRID_SIZE + x;
+        if (!corridor[cell]) {
+          continue;
+        }
+        risks[cell] =
+          RISK_INDEX[interpolateRisk(latitudes[y], longitudes[x], points, hour)];
+      }
+    }
+    return risks;
+  });
+
+  return {
+    coordinates: [
+      [west, north],
+      [east, north],
+      [east, south],
+      [west, south],
+    ],
+    riskByHour,
+  };
+}
+
+export function paintHeatmapImage(
+  field: HeatmapField,
+  hour: number,
+): { url: string; coordinates: HeatmapField["coordinates"] } | null {
   const canvas = document.createElement("canvas");
   canvas.width = GRID_SIZE;
   canvas.height = GRID_SIZE;
@@ -187,35 +260,41 @@ export function buildHeatmapImage(
     return null;
   }
 
+  const risks = field.riskByHour[hour] ?? field.riskByHour[0];
+  if (!risks) {
+    return null;
+  }
+
   const image = context.createImageData(GRID_SIZE, GRID_SIZE);
-  for (let y = 0; y < GRID_SIZE; y += 1) {
-    const lat = north - ((north - south) * y) / (GRID_SIZE - 1);
-    for (let x = 0; x < GRID_SIZE; x += 1) {
-      const lon = west + ((east - west) * x) / (GRID_SIZE - 1);
-      const index = (y * GRID_SIZE + x) * 4;
-      if (!inCorridor(lat, lon, routes)) {
-        image.data[index + 3] = 0;
-        continue;
-      }
-      const risk = interpolateRisk(lat, lon, points, hour);
-      const [red, green, blue] = hexToRgb(RISK_COLOR[risk]);
-      image.data[index] = red;
-      image.data[index + 1] = green;
-      image.data[index + 2] = blue;
-      image.data[index + 3] = risk === "low" ? 110 : 175;
+  for (let cell = 0; cell < risks.length; cell += 1) {
+    const riskIndex = risks[cell];
+    const pixel = cell * 4;
+    if (!riskIndex) {
+      image.data[pixel + 3] = 0;
+      continue;
     }
+    const risk = INDEX_RISK[riskIndex] ?? "low";
+    const [red, green, blue] = hexToRgb(RISK_COLOR[risk]);
+    image.data[pixel] = red;
+    image.data[pixel + 1] = green;
+    image.data[pixel + 2] = blue;
+    image.data[pixel + 3] = risk === "low" ? 110 : 175;
   }
 
   context.putImageData(image, 0, 0);
   return {
     url: canvas.toDataURL("image/png"),
-    coordinates: [
-      [west, north],
-      [east, north],
-      [east, south],
-      [west, south],
-    ],
+    coordinates: field.coordinates,
   };
+}
+
+export function buildHeatmapImage(
+  points: HeatmapPoint[],
+  hour: number,
+  routes: RouteResult[],
+): { url: string; coordinates: HeatmapField["coordinates"] } | null {
+  const field = createHeatmapField(points, routes);
+  return field ? paintHeatmapImage(field, hour) : null;
 }
 
 export function nearestHeatmapPoint(
