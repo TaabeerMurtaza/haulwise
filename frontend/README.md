@@ -1,13 +1,14 @@
-# Frontend (React + TypeScript)
+# Haulwise frontend
 
-Planning placeholder. No application code yet.
+React and TypeScript client for Haulwise.
 
-Will contain:
+## Scripts
 
-- `src/pages/` — trip planner page
-- `src/components/` — form, map, route cards, checkpoint list, heatmap slider
-- `src/hooks/` — plan/heatmap fetching
-- `src/lib/` — API client and risk color tokens
-- `public/` — static assets
+```bash
+npm install
+npm run dev
+npm test
+npm run build
+```
 
-See `docs/specs/2026-12-19-weather-aware-truck-routing-design.md`.
+The dev server proxies `/api` to `http://localhost:8000`.

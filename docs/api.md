@@ -1,4 +1,4 @@
-# API contract
+# API
 
 Base URL (local): `http://localhost:8000`
 

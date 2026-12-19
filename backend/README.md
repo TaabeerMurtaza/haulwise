@@ -1,13 +1,23 @@
-# Backend (Django)
+# Haulwise backend
 
-Planning placeholder. No application code yet.
+Django REST API for Haulwise.
 
-Will contain:
+## Setup
 
-- `config/` — Django project settings, URLs, WSGI
-- `apps/routing/` — geocode, directions, geometry, plan/heatmap views
-- `apps/weather/` — Open-Meteo client and ETA interpolation
-- `apps/risk/` — classification, load rules, aggregation, ranking
-- `tests/` — unit tests for risk, sampling, ranking, and API validation
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python manage.py runserver
+```
 
-See `docs/specs/2026-12-19-weather-aware-truck-routing-design.md`.
+## Tests
+
+```bash
+pytest
+```
+
+## Endpoints
+
+- `GET /api/health` — service health

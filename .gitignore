@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 task/
+.local/
 __pycache__/
 *.pyc
 .venv/

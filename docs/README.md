@@ -1,5 +1,5 @@
-# Docs
+# Documentation
 
-- `specs/2026-12-19-weather-aware-truck-routing-design.md` — product and technical design
-- `plans/2026-12-19-weather-aware-truck-routing.md` — implementation plan
-- `api/plan-and-heatmap.md` — HTTP contract
+- [Architecture](architecture.md) — system layout, services, and request flow
+- [Risk model](risk-model.md) — weather thresholds, load rules, and route ranking
+- [API](api.md) — HTTP contract for plan, heatmap, and health
