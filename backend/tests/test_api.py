@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
+import requests
 from rest_framework.test import APIClient
 
 from apps.routing.directions import RawRoute
@@ -105,16 +106,100 @@ def test_plan_returns_ranked_routes_with_checkpoints(client):
 
 
 @pytest.mark.django_db
+def test_plan_rejects_same_origin_and_destination(client):
+    chicago = Place("Chicago, Illinois, United States", -87.6298, 41.8781)
+    payload = {**PLAN_PAYLOAD, "destination": "Chicago, IL"}
+    same_city_route = RawRoute(
+        geometry={
+            "type": "LineString",
+            "coordinates": [[-87.6298, 41.8781], [-87.6298, 41.8781]],
+        },
+        coordinates=[(-87.6298, 41.8781), (-87.6298, 41.8781)],
+        distance_miles=0,
+        duration_seconds=0,
+        steps=[],
+    )
+
+    with (
+        patch("apps.routing.planner.geocode", return_value=chicago),
+        patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
+        patch("apps.routing.planner.fetch_routes", return_value=[same_city_route]),
+        patch(
+            "apps.routing.planner.fetch_hourly",
+            side_effect=lambda coords, forecast_days=3: [_series() for _ in coords],
+        ),
+    ):
+        response = client.post("/api/plan", payload, format="json")
+
+    assert response.status_code == 400
+    assert "application/json" in response["Content-Type"]
+    body = response.json()
+    assert body["error"] == "Origin and destination must be different places."
+    assert "destination" in body["fields"]
+
+
+@pytest.mark.django_db
+def test_plan_returns_502_when_timezone_lookup_fails(client):
+    places = {
+        "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
+        "Dallas, TX": Place("Dallas, Texas, United States", -96.7970, 32.7767),
+    }
+
+    with (
+        patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
+        patch(
+            "apps.routing.planner.timezone_name",
+            side_effect=requests.HTTPError("timezone lookup failed"),
+        ),
+    ):
+        response = client.post("/api/plan", PLAN_PAYLOAD, format="json")
+
+    assert response.status_code == 502
+    assert "application/json" in response["Content-Type"]
+    assert response.json()["error"] == "Weather service failed"
+
+
+@pytest.mark.django_db
+def test_plan_returns_502_when_weather_fetch_fails(client):
+    places = {
+        "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
+        "Dallas, TX": Place("Dallas, Texas, United States", -96.7970, 32.7767),
+    }
+    routes = [
+        _raw_route(0, 54000),
+        _raw_route(1, 55000),
+        _raw_route(2, 56000),
+    ]
+
+    with (
+        patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
+        patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
+        patch("apps.routing.planner.fetch_routes", return_value=routes),
+        patch(
+            "apps.routing.planner.fetch_hourly",
+            side_effect=RuntimeError("weather fetch failed"),
+        ),
+    ):
+        response = client.post("/api/plan", PLAN_PAYLOAD, format="json")
+
+    assert response.status_code == 502
+    assert "application/json" in response["Content-Type"]
+    assert response.json()["error"] == "Weather service failed"
+
+
+@pytest.mark.django_db
 def test_plan_rejects_departure_after_fourteen_days(client):
     now = datetime(2026, 12, 19, 15, tzinfo=timezone.utc)
     payload = {**PLAN_PAYLOAD, "departure_at": "2027-01-03T08:00:00"}
 
+    places = {
+        "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
+        "Dallas, TX": Place("Dallas, Texas, United States", -96.7970, 32.7767),
+    }
+
     with (
         patch("apps.routing.planner.current_time", return_value=now),
-        patch(
-            "apps.routing.planner.geocode",
-            return_value=Place("Chicago, Illinois, United States", -87.6298, 41.8781),
-        ),
+        patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
         patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
     ):
         response = client.post("/api/plan", payload, format="json")

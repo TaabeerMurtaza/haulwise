@@ -11,7 +11,13 @@ from apps.risk.classify import (
 )
 from apps.routing.directions import DirectionsError, RawRoute, fetch_routes
 from apps.routing.geocode import GeocodeError, Place, geocode
-from apps.routing.geometry import Coord, corridor_grid, elapsed_seconds_at_miles, sample_checkpoints
+from apps.routing.geometry import (
+    Coord,
+    corridor_grid,
+    elapsed_seconds_at_miles,
+    haversine_miles,
+    sample_checkpoints,
+)
 from apps.weather.client import fetch_hourly
 from apps.weather.horizon import (
     DEPARTURE_LIMIT_MESSAGE,
@@ -24,6 +30,9 @@ from apps.weather.interpolate import hours_between, weather_at
 from apps.weather.timezone import timezone_name
 
 ROUTE_LABELS = ["Route A", "Route B", "Route C"]
+SAME_CITY_MESSAGE = "Origin and destination must be different places."
+SAME_CITY_FIELDS = {"destination": "must be different from origin"}
+SAME_CITY_MILES = 0.5
 
 
 class PlanError(Exception):
@@ -119,12 +128,29 @@ def _place_payload(place: Place, tz_name: str) -> dict:
     }
 
 
+def _same_place(origin: Place, destination: Place) -> bool:
+    origin_coord = (origin.lon, origin.lat)
+    destination_coord = (destination.lon, destination.lat)
+    if origin_coord == destination_coord:
+        return True
+    return haversine_miles(origin_coord, destination_coord) < SAME_CITY_MILES
+
+
+def _raise_same_city() -> None:
+    raise PlanError(SAME_CITY_MESSAGE, 400, SAME_CITY_FIELDS)
+
+
 def build_plan(payload: dict) -> dict:
     data = validate_plan_payload(payload)
     origin = resolve_place(data["origin"])
     destination = resolve_place(data["destination"])
-    origin_tz = timezone_name(origin.lat, origin.lon)
-    destination_tz = timezone_name(destination.lat, destination.lon)
+    if _same_place(origin, destination):
+        _raise_same_city()
+    try:
+        origin_tz = timezone_name(origin.lat, origin.lon)
+        destination_tz = timezone_name(destination.lat, destination.lon)
+    except Exception as exc:
+        raise PlanError("Weather service failed", 502) from exc
     departure = _parse_departure(data["departure_at"], origin_tz)
     now = current_time()
     if departure > departure_limit(now):
@@ -145,6 +171,8 @@ def build_plan(payload: dict) -> dict:
     all_coords: list[Coord] = []
     for route in raw_routes:
         samples = sample_checkpoints(route.coordinates, data["sample_interval_miles"])
+        if len(samples) < 2:
+            _raise_same_city()
         sampled.append((route, samples))
         all_coords.extend((sample.lon, sample.lat) for sample in samples)
 
