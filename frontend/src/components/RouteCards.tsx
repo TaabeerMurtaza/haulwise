@@ -4,22 +4,33 @@ import type { RouteResult } from "../lib/types";
 interface RouteCardsProps {
   routes: RouteResult[];
   recommendedRouteId: string;
+  selectedRouteId: string;
   timeZone: string;
+  onSelect: (routeId: string) => void;
 }
 
 export function RouteCards({
   routes,
   recommendedRouteId,
+  selectedRouteId,
   timeZone,
+  onSelect,
 }: RouteCardsProps) {
   return (
     <section className="route-cards" aria-label="Route options">
       {routes.map((route) => {
         const recommended = route.id === recommendedRouteId;
+        const selected = route.id === selectedRouteId;
         return (
           <article
             key={route.id}
-            className={recommended ? "route-card recommended" : "route-card"}
+            className={[
+              "route-card",
+              recommended ? "recommended" : "",
+              selected ? "selected" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
             <header>
               <h2>{route.label}</h2>
@@ -55,6 +66,14 @@ export function RouteCards({
                 <dd>{formatMiles(route.high_miles)}</dd>
               </div>
             </dl>
+            <button
+              type="button"
+              className="select-route"
+              aria-pressed={selected}
+              onClick={() => onSelect(route.id)}
+            >
+              Select {route.label}
+            </button>
           </article>
         );
       })}

@@ -3,6 +3,18 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
+vi.mock("./components/RouteMap", () => ({
+  RouteMap: ({
+    selectedRouteId,
+  }: {
+    selectedRouteId: string;
+  }) => (
+    <div role="region" aria-label="Route map">
+      Selected {selectedRouteId}
+    </div>
+  ),
+}));
+
 const PLAN_RESPONSE = {
   origin: {
     label: "Chicago, Illinois, United States",
@@ -35,7 +47,19 @@ const PLAN_RESPONSE = {
       moderate_miles: 180,
       low_miles: 750.4,
       average_risk: 1.42,
-      checkpoints: [],
+      checkpoints: [
+        {
+          mile: 0,
+          lat: 41.8781,
+          lon: -87.6298,
+          arrival_at: "2026-12-20T08:00:00-06:00",
+          wind_mph: 18.2,
+          rain_in_hr: 0,
+          snow_in_hr: 0,
+          risk: "low",
+          risk_drivers: ["wind"],
+        },
+      ],
     },
     {
       id: "route-1",
@@ -50,7 +74,19 @@ const PLAN_RESPONSE = {
       moderate_miles: 100,
       low_miles: 847.4,
       average_risk: 1.66,
-      checkpoints: [],
+      checkpoints: [
+        {
+          mile: 50,
+          lat: 40.1,
+          lon: -89.2,
+          arrival_at: "2026-12-20T09:10:00-06:00",
+          wind_mph: 41.5,
+          rain_in_hr: 0.3,
+          snow_in_hr: 0,
+          risk: "high",
+          risk_drivers: ["wind", "rain"],
+        },
+      ],
     },
   ],
 };
@@ -102,10 +138,43 @@ describe("App", () => {
     expect(screen.getByText("Recommended")).toBeInTheDocument();
     expect(screen.getByText("Route A")).toBeInTheDocument();
     expect(screen.getByText(/Dec 20, 11:00 PM/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Route map" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Route B checkpoints" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Selected route-2")).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith(
       "/api/plan",
       expect.objectContaining({ method: "POST" }),
     );
+  });
+
+  it("selects a route card and shows that route's checkpoints", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => PLAN_RESPONSE,
+      }),
+    );
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
+    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
+    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
+    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    await screen.findByRole("heading", { name: "Route B checkpoints" });
+    await user.click(screen.getByRole("button", { name: "Select Route A" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Route A checkpoints" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Mile 50.0")).toBeInTheDocument();
+    expect(screen.getByText("Selected route-1")).toBeInTheDocument();
   });
 
   it("shows an error when planning fails", async () => {

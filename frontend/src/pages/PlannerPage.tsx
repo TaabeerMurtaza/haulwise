@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { CheckpointList } from "../components/CheckpointList";
 import { RouteCards } from "../components/RouteCards";
+import { RouteMap } from "../components/RouteMap";
 import { TripForm } from "../components/TripForm";
 import { requestPlan } from "../lib/api";
 import type { PlanRequest, PlanResponse } from "../lib/types";
 
 export function PlannerPage() {
   const [plan, setPlan] = useState<PlanResponse | null>(null);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -15,13 +18,18 @@ export function PlannerPage() {
     try {
       const result = await requestPlan(payload);
       setPlan(result);
+      setSelectedRouteId(result.recommended_route_id);
     } catch (caught) {
       setPlan(null);
+      setSelectedRouteId(null);
       setError(caught instanceof Error ? caught.message : "Unable to plan this trip.");
     } finally {
       setLoading(false);
     }
   }
+
+  const selectedRoute =
+    plan?.routes.find((route) => route.id === selectedRouteId) ?? plan?.routes[0];
 
   return (
     <div className="app-shell">
@@ -49,12 +57,26 @@ export function PlannerPage() {
         </ul>
       ) : null}
 
-      {plan ? (
-        <RouteCards
-          routes={plan.routes}
-          recommendedRouteId={plan.recommended_route_id}
-          timeZone={plan.destination.timezone}
-        />
+      {plan && selectedRoute ? (
+        <>
+          <RouteMap
+            routes={plan.routes}
+            selectedRouteId={selectedRoute.id}
+            timeZone={plan.destination.timezone}
+          />
+          <RouteCards
+            routes={plan.routes}
+            recommendedRouteId={plan.recommended_route_id}
+            selectedRouteId={selectedRoute.id}
+            timeZone={plan.destination.timezone}
+            onSelect={setSelectedRouteId}
+          />
+          <CheckpointList
+            routeLabel={selectedRoute.label}
+            checkpoints={selectedRoute.checkpoints}
+            timeZone={plan.destination.timezone}
+          />
+        </>
       ) : null}
     </div>
   );
