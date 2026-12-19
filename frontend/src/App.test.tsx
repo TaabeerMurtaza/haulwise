@@ -339,6 +339,125 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
+  it("clears the previous trip while planning a second one", async () => {
+    const user = userEvent.setup();
+    let planCalls = 0;
+    let resolveSecondPlan: ((value: unknown) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.startsWith("/api/places")) {
+          return { ok: true, json: async () => ({ results: [] }) };
+        }
+        if (url === "/api/heatmap") {
+          return { ok: true, json: async () => HEATMAP_RESPONSE };
+        }
+        planCalls += 1;
+        if (planCalls === 1) {
+          return {
+            ok: true,
+            json: async () => ({
+              ...PLAN_RESPONSE,
+              warnings: ["Wind may slow the recommended route."],
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: () =>
+            new Promise((resolve) => {
+              resolveSecondPlan = resolve;
+            }),
+        };
+      }),
+    );
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Origin"), "Cheyenne, WY");
+    await user.type(screen.getByLabelText("Destination"), "Denver, CO");
+    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
+    await user.clear(screen.getByLabelText("Load weight (lb)"));
+    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(await screen.findByText("Recommended")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Route B checkpoints" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Wind may slow the recommended route."),
+    ).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Origin"));
+    await user.type(screen.getByLabelText("Origin"), "Seattle, WA");
+    await user.clear(screen.getByLabelText("Destination"));
+    await user.type(screen.getByLabelText("Destination"), "Portland, OR");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(screen.getByRole("button", { name: "Planning…" })).toBeInTheDocument();
+    expect(screen.queryByText("Recommended")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Route B checkpoints" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Wind may slow the recommended route."),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Route map" })).not.toBeInTheDocument();
+
+    resolveSecondPlan?.(PLAN_RESPONSE);
+  });
+
+  it("keeps the previous trip cleared when a second plan fails", async () => {
+    const user = userEvent.setup();
+    let planCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.startsWith("/api/places")) {
+          return { ok: true, json: async () => ({ results: [] }) };
+        }
+        if (url === "/api/heatmap") {
+          return { ok: true, json: async () => HEATMAP_RESPONSE };
+        }
+        planCalls += 1;
+        if (planCalls === 1) {
+          return { ok: true, json: async () => PLAN_RESPONSE };
+        }
+        return {
+          ok: false,
+          json: async () => ({ error: "Origin could not be geocoded" }),
+        };
+      }),
+    );
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Origin"), "Cheyenne, WY");
+    await user.type(screen.getByLabelText("Destination"), "Denver, CO");
+    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
+    await user.clear(screen.getByLabelText("Load weight (lb)"));
+    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(await screen.findByText("Recommended")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Origin"));
+    await user.type(screen.getByLabelText("Origin"), "Nowhere");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(
+      await screen.findByText("Origin could not be geocoded"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Recommended")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Route B checkpoints" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Route map" })).not.toBeInTheDocument();
+  });
+
   it("keeps a forecast-window error visible after planning fails", async () => {
     const user = userEvent.setup();
     mockApi(

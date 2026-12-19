@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Map, {
   Layer,
   Marker,
   Popup,
   Source,
   type MapMouseEvent,
+  type MapRef,
 } from "react-map-gl/mapbox";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -86,11 +87,22 @@ export function RouteMap({
   onSelectRoute,
 }: RouteMapProps) {
   const token = import.meta.env.VITE_MAPBOX_TOKEN;
+  const mapRef = useRef<MapRef>(null);
+  const [mapLoaded, setMapLoaded] = useState(false);
   const [popup, setPopup] = useState<PopupState | null>(null);
   const [hoveringInteractive, setHoveringInteractive] = useState(false);
   const selectedRoute =
     routes.find((route) => route.id === selectedRouteId) ?? routes[0];
   const bounds = useMemo(() => routeBounds(routes), [routes]);
+
+  useEffect(() => {
+    if (!mapLoaded || !bounds) {
+      return;
+    }
+    mapRef.current?.fitBounds(bounds, {
+      padding: { top: 120, bottom: 40, left: 40, right: 40 },
+    });
+  }, [bounds, mapLoaded]);
 
   const routeCollection = useMemo<FeatureCollection<LineString>>(
     () => ({
@@ -247,7 +259,9 @@ export function RouteMap({
   return (
     <section className="route-map" aria-label="Route map">
       <Map
+        ref={mapRef}
         mapboxAccessToken={token}
+        onLoad={() => setMapLoaded(true)}
         initialViewState={
           bounds
             ? {

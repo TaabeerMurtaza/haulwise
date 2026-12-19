@@ -23,6 +23,8 @@ export function PlannerPage() {
   async function handleSubmit(payload: PlanRequest) {
     setLoading(true);
     setError(null);
+    setPlan(null);
+    setSelectedRouteId(null);
     setHeatmap(null);
     setHeatmapError(null);
     setHeatmapHour(0);
