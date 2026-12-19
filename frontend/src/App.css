@@ -251,14 +251,14 @@
 .route-map {
   height: 480px;
   margin-top: 24px;
-  overflow: visible;
+  overflow: hidden;
   border: 1px solid #d5deea;
   border-radius: 12px;
   background: #ffffff;
 }
 
 .route-map .mapboxgl-map {
-  overflow: visible;
+  overflow: hidden;
   border-radius: 12px;
 }
 

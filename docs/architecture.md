@@ -37,7 +37,7 @@ Classification, aggregation, geometry, and interpolation are pure Python and do 
 Single planner page:
 
 - Trip form with place autocomplete and origin current location
-- Map with three routes and risk-colored checkpoints
+- Map with three routes and risk-colored checkpoints; click a route line to select it
 - Route cards and checkpoint list
 - Corridor heatmap with a trip-window slider, overlay toggle, and a heading arrow that follows the selected route
 

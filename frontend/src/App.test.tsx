@@ -8,15 +8,20 @@ vi.mock("./components/RouteMap", () => ({
     selectedRouteId,
     heatmapHour,
     heatmapVisible,
+    onSelectRoute,
   }: {
     selectedRouteId: string;
     heatmapHour?: number;
     heatmapVisible?: boolean;
+    onSelectRoute?: (routeId: string) => void;
   }) => (
     <div role="region" aria-label="Route map">
       Selected {selectedRouteId}
       {heatmapHour !== undefined ? ` Hour ${heatmapHour}` : ""}
       {heatmapVisible === false ? " Heatmap hidden" : ""}
+      <button type="button" onClick={() => onSelectRoute?.("route-1")}>
+        Select route on map
+      </button>
     </div>
   ),
 }));
@@ -222,6 +227,27 @@ describe("App", () => {
       screen.getByRole("heading", { name: "Route A checkpoints" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Mile 50.0")).toBeInTheDocument();
+    expect(screen.getByText(/Selected route-1/)).toBeInTheDocument();
+  });
+
+  it("selects a route from the map and shows that route's checkpoints", async () => {
+    const user = userEvent.setup();
+    mockApi(PLAN_RESPONSE);
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
+    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
+    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
+    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    await screen.findByRole("heading", { name: "Route B checkpoints" });
+    await user.click(screen.getByRole("button", { name: "Select route on map" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Route A checkpoints" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Selected route-1/)).toBeInTheDocument();
   });
 

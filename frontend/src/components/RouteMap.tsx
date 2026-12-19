@@ -14,6 +14,7 @@ import {
   nearestHeatmapPoint,
   paintHeatmapImage,
 } from "../lib/heatmapField";
+import { routeIdFromClick } from "../lib/mapClick";
 import { RISK_COLOR, RISK_LABEL, ROUTE_COLOR } from "../lib/risk";
 import { pointAlongRoute, tripProgress } from "../lib/tripClock";
 import type {
@@ -32,6 +33,7 @@ interface RouteMapProps {
   heatmapVisible?: boolean;
   departureAt?: string;
   hourAt?: string;
+  onSelectRoute?: (routeId: string) => void;
 }
 
 interface PopupState {
@@ -81,9 +83,11 @@ export function RouteMap({
   heatmapVisible = true,
   departureAt,
   hourAt,
+  onSelectRoute,
 }: RouteMapProps) {
   const token = import.meta.env.VITE_MAPBOX_TOKEN;
   const [popup, setPopup] = useState<PopupState | null>(null);
+  const [hoveringInteractive, setHoveringInteractive] = useState(false);
   const selectedRoute =
     routes.find((route) => route.id === selectedRouteId) ?? routes[0];
   const bounds = useMemo(() => routeBounds(routes), [routes]);
@@ -160,8 +164,37 @@ export function RouteMap({
     );
   }
 
-  function showCheckpoint(event: MapMouseEvent) {
-    const feature = event.features?.[0];
+  function handleMapClick(event: MapMouseEvent) {
+    const checkpoint = event.features?.find(
+      (feature) => feature.geometry.type === "Point",
+    );
+    if (checkpoint) {
+      showCheckpoint(checkpoint);
+      return;
+    }
+    const routeId = routeIdFromClick(event.features, selectedRouteId);
+    if (routeId && routeId !== selectedRouteId) {
+      onSelectRoute?.(routeId);
+      setPopup(null);
+    }
+  }
+
+  function handleMouseMove(event: MapMouseEvent) {
+    setHoveringInteractive(
+      Boolean(
+        event.features?.some(
+          (feature) =>
+            feature.layer?.id === "checkpoint-circles" ||
+            feature.layer?.id === "route-lines-hit",
+        ),
+      ),
+    );
+    showCorridorWeather(event);
+  }
+
+  function showCheckpoint(
+    feature: NonNullable<MapMouseEvent["features"]>[number] | undefined,
+  ) {
     if (!feature || feature.geometry.type !== "Point") {
       return;
     }
@@ -227,10 +260,10 @@ export function RouteMap({
         }
         style={{ width: "100%", height: "100%" }}
         mapStyle="mapbox://styles/mapbox/light-v11"
-        interactiveLayerIds={["checkpoint-circles"]}
-        onClick={showCheckpoint}
-        onMouseMove={showCorridorWeather}
-        cursor={popup ? "pointer" : "grab"}
+        interactiveLayerIds={["checkpoint-circles", "route-lines-hit"]}
+        onClick={handleMapClick}
+        onMouseMove={handleMouseMove}
+        cursor={hoveringInteractive || popup ? "pointer" : "grab"}
       >
         {heatmapImage ? (
           <Source
@@ -250,6 +283,14 @@ export function RouteMap({
           </Source>
         ) : null}
         <Source id="routes" type="geojson" data={routeCollection}>
+          <Layer
+            id="route-lines-hit"
+            type="line"
+            paint={{
+              "line-width": 18,
+              "line-opacity": 0,
+            }}
+          />
           <Layer
             id="route-lines"
             type="line"

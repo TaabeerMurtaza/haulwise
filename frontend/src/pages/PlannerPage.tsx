@@ -105,6 +105,7 @@ export function PlannerPage() {
             heatmapVisible={heatmapVisible}
             departureAt={plan.departure_at}
             hourAt={heatmap?.hour_labels[heatmapHour]}
+            onSelectRoute={setSelectedRouteId}
           />
           {heatmapLoading ? (
             <p className="status">Loading corridor weather…</p>
