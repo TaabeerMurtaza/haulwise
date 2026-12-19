@@ -7,6 +7,27 @@ import type {
   PlanResponse,
 } from "./types";
 
+async function readJson<T>(response: Response): Promise<T | null> {
+  try {
+    return (await response.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+function errorMessage(body: unknown, fallback: string): string {
+  if (
+    body &&
+    typeof body === "object" &&
+    "error" in body &&
+    typeof (body as ApiError).error === "string" &&
+    (body as ApiError).error
+  ) {
+    return (body as ApiError).error;
+  }
+  return fallback;
+}
+
 export async function searchPlaces(
   query: string,
   signal?: AbortSignal,
@@ -14,13 +35,14 @@ export async function searchPlaces(
   const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, {
     signal,
   });
-  const body = (await response.json()) as
-    | { results: PlaceSuggestion[] }
-    | ApiError;
+  const body = await readJson<{ results: PlaceSuggestion[] } | ApiError>(
+    response,
+  );
   if (!response.ok) {
-    const message =
-      "error" in body && body.error ? body.error : "Unable to search places.";
-    throw new Error(message);
+    throw new Error(errorMessage(body, "Unable to search places."));
+  }
+  if (!body) {
+    throw new Error("Unable to search places.");
   }
   return "results" in body ? body.results : [];
 }
@@ -34,13 +56,12 @@ export async function reversePlace(
     lon: String(lon),
   });
   const response = await fetch(`/api/places/reverse?${params.toString()}`);
-  const body = (await response.json()) as PlaceSuggestion | ApiError;
+  const body = await readJson<PlaceSuggestion | ApiError>(response);
   if (!response.ok) {
-    const message =
-      "error" in body && body.error
-        ? body.error
-        : "Unable to look up this location.";
-    throw new Error(message);
+    throw new Error(errorMessage(body, "Unable to look up this location."));
+  }
+  if (!body) {
+    throw new Error("Unable to look up this location.");
   }
   return body as PlaceSuggestion;
 }
@@ -52,11 +73,12 @@ export async function requestPlan(payload: PlanRequest): Promise<PlanResponse> {
     body: JSON.stringify(payload),
   });
 
-  const body = (await response.json()) as PlanResponse | ApiError;
+  const body = await readJson<PlanResponse | ApiError>(response);
   if (!response.ok) {
-    const message =
-      "error" in body && body.error ? body.error : "Unable to plan this trip.";
-    throw new Error(message);
+    throw new Error(errorMessage(body, "Unable to plan this trip."));
+  }
+  if (!body) {
+    throw new Error("Unable to plan this trip.");
   }
 
   return body as PlanResponse;
@@ -71,13 +93,12 @@ export async function requestHeatmap(
     body: JSON.stringify(payload),
   });
 
-  const body = (await response.json()) as HeatmapResponse | ApiError;
+  const body = await readJson<HeatmapResponse | ApiError>(response);
   if (!response.ok) {
-    const message =
-      "error" in body && body.error
-        ? body.error
-        : "Unable to load the corridor heatmap.";
-    throw new Error(message);
+    throw new Error(errorMessage(body, "Unable to load the corridor heatmap."));
+  }
+  if (!body) {
+    throw new Error("Unable to load the corridor heatmap.");
   }
 
   return body as HeatmapResponse;

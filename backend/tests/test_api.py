@@ -109,6 +109,71 @@ def test_plan_returns_ranked_routes_with_checkpoints(client):
     assert "average_risk" in body["routes"][0]
 
 
+FIFTY_MILE_WARNING = (
+    "50-mile sampling can miss short weather events. Use 10 or 25 miles for a closer check."
+)
+
+
+def _plan_with_interval(client, interval, routes=None):
+    places = {
+        "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
+        "Dallas, TX": Place("Dallas, Texas, United States", -96.7970, 32.7767),
+    }
+    if routes is None:
+        routes = [
+            _raw_route(0, 54000),
+            _raw_route(1, 55000),
+            _raw_route(2, 56000),
+        ]
+    payload = {**PLAN_PAYLOAD, "sample_interval_miles": interval}
+
+    with (
+        patch(
+            "apps.routing.planner.current_time",
+            return_value=datetime(2026, 12, 19, 15, tzinfo=timezone.utc),
+        ),
+        patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
+        patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
+        patch("apps.routing.planner.fetch_routes", return_value=routes),
+        patch(
+            "apps.routing.planner.fetch_hourly",
+            side_effect=lambda coords, forecast_days=3: [_series() for _ in coords],
+        ),
+    ):
+        return client.post("/api/plan", payload, format="json")
+
+
+@pytest.mark.django_db
+def test_plan_warns_when_sampling_every_fifty_miles(client):
+    response = _plan_with_interval(client, 50)
+
+    assert response.status_code == 200
+    assert FIFTY_MILE_WARNING in response.json()["warnings"]
+
+
+@pytest.mark.django_db
+def test_plan_does_not_warn_about_fifty_mile_sampling_at_ten_or_twenty_five(client):
+    for interval in (10, 25):
+        response = _plan_with_interval(client, interval)
+
+        assert response.status_code == 200
+        assert FIFTY_MILE_WARNING not in response.json()["warnings"]
+
+
+@pytest.mark.django_db
+def test_plan_keeps_other_warnings_when_sampling_every_fifty_miles(client):
+    routes = [
+        _raw_route(0, 54000),
+        _raw_route(1, 55000),
+    ]
+    response = _plan_with_interval(client, 50, routes=routes)
+
+    assert response.status_code == 200
+    warnings = response.json()["warnings"]
+    assert "Fewer than three distinct routes were available for this trip." in warnings
+    assert FIFTY_MILE_WARNING in warnings
+
+
 @pytest.mark.django_db
 def test_plan_rejects_same_origin_and_destination(client):
     chicago = Place("Chicago, Illinois, United States", -87.6298, 41.8781)

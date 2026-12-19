@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { PlaceField } from "./PlaceField";
-import { departureMaxLocal } from "../lib/format";
+import { departureMaxLocal, departureMinLocal } from "../lib/format";
 import type { PlaceSuggestion, PlanLocation, PlanRequest, SampleInterval } from "../lib/types";
 
 interface TripFormProps {
@@ -76,6 +76,7 @@ export function TripForm({ disabled, onSubmit }: TripFormProps) {
           name="departure"
           type="datetime-local"
           value={departureAt}
+          min={departureMinLocal()}
           max={departureMaxLocal()}
           onChange={(event) => setDepartureAt(event.target.value)}
           required

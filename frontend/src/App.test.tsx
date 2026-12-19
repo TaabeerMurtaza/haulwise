@@ -169,8 +169,25 @@ describe("App", () => {
     expect(screen.getByLabelText("Destination")).toBeInTheDocument();
     expect(screen.getByLabelText("Departure")).toBeInTheDocument();
     expect(screen.getByLabelText("Departure")).toHaveAttribute("max");
+    expect(screen.getByLabelText("Departure")).toHaveAttribute("min");
     expect(screen.getByLabelText("Load weight (lb)")).toBeInTheDocument();
     expect(screen.getByLabelText("Sample interval")).toBeInTheDocument();
+  });
+
+  it("sets the departure minimum to the current local datetime", () => {
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const localDateTime = (value: Date) =>
+      `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+
+    const before = localDateTime(new Date());
+    render(<App />);
+    const after = localDateTime(new Date());
+
+    const departure = screen.getByLabelText("Departure");
+    expect([before, after]).toContain(departure.getAttribute("min"));
+    expect(departure.getAttribute("min")).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/,
+    );
   });
 
   it("submits the trip and shows ranked route cards", async () => {

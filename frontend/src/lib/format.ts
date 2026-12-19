@@ -22,8 +22,16 @@ export function formatMiles(value: number): string {
   return `${value.toFixed(1)} mi`;
 }
 
+function formatLocalDateTime(value: Date): string {
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+}
+
+export function departureMinLocal(now = new Date()): string {
+  return formatLocalDateTime(now);
+}
+
 export function departureMaxLocal(now = new Date()): string {
   const limit = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${limit.getFullYear()}-${pad(limit.getMonth() + 1)}-${pad(limit.getDate())}T${pad(limit.getHours())}:${pad(limit.getMinutes())}`;
+  return formatLocalDateTime(limit);
 }

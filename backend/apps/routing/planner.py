@@ -170,6 +170,10 @@ def build_plan(payload: dict) -> dict:
         raise PlanError("Routing service failed", 502) from exc
 
     warnings: list[str] = []
+    if data["sample_interval_miles"] == 50:
+        warnings.append(
+            "50-mile sampling can miss short weather events. Use 10 or 25 miles for a closer check."
+        )
     if len(raw_routes) < 3:
         warnings.append("Fewer than three distinct routes were available for this trip.")
 
