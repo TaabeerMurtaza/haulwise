@@ -20,6 +20,8 @@ export function HeatmapSlider({
   endHour,
   onChange,
 }: HeatmapSliderProps) {
+  const showMarks = startHour !== undefined && endHour !== undefined;
+
   return (
     <section className="heatmap-slider" aria-label="Corridor heatmap">
       <div className="heatmap-slider-header">
@@ -30,19 +32,47 @@ export function HeatmapSlider({
       </div>
       <label>
         Forecast hour
-        <input
-          type="range"
-          min={0}
-          max={Math.max(hourCount - 1, 0)}
-          step={1}
-          value={hour}
-          onChange={(event) => onChange(Number(event.target.value))}
-        />
+        <span className="heatmap-slider-control">
+          <input
+            type="range"
+            min={0}
+            max={Math.max(hourCount - 1, 0)}
+            step={1}
+            value={hour}
+            onChange={(event) => onChange(Number(event.target.value))}
+          />
+          {showMarks ? (
+            <>
+              <span
+                className="heatmap-slider-tick"
+                data-testid="slider-start-tick"
+                style={{ left: markOffset(startHour, hourCount) }}
+              />
+              <span
+                className="heatmap-slider-tick"
+                data-testid="slider-end-tick"
+                style={{ left: markOffset(endHour, hourCount) }}
+              />
+            </>
+          ) : null}
+        </span>
       </label>
-      {startHour !== undefined && endHour !== undefined ? (
-        <div className="heatmap-slider-marks" aria-hidden="true">
-          <span style={{ left: markOffset(startHour, hourCount) }}>Start</span>
-          <span style={{ left: markOffset(endHour, hourCount) }}>End</span>
+      {showMarks ? (
+        <div className="heatmap-slider-marks">
+          <button
+            type="button"
+            style={{ left: markOffset(startHour, hourCount) }}
+            onClick={() => onChange(startHour)}
+          >
+            Start
+          </button>
+          <button
+            type="button"
+            style={{ left: markOffset(endHour, hourCount) }}
+            onClick={() => onChange(endHour)}
+          >
+            End
+          </button>
         </div>
       ) : null}
       <ul className="heatmap-legend">

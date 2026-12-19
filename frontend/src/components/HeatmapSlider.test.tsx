@@ -42,7 +42,30 @@ describe("HeatmapSlider", () => {
       />,
     );
 
-    expect(screen.getByText("Start")).toBeInTheDocument();
-    expect(screen.getByText("End")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
+    expect(screen.getByTestId("slider-start-tick")).toBeInTheDocument();
+    expect(screen.getByTestId("slider-end-tick")).toBeInTheDocument();
+  });
+
+  it("jumps to trip start or end when those labels are clicked", () => {
+    const onChange = vi.fn();
+
+    render(
+      <HeatmapSlider
+        hour={4}
+        hourCount={18}
+        hourLabel="Dec 19, 5:00 PM UTC"
+        startHour={1}
+        endHour={16}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+
+    expect(onChange).toHaveBeenNthCalledWith(1, 1);
+    expect(onChange).toHaveBeenNthCalledWith(2, 16);
   });
 });

@@ -216,7 +216,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     await screen.findByRole("heading", { name: "Route B checkpoints" });
-    await user.click(screen.getByRole("button", { name: "Select Route A" }));
+    await user.click(screen.getByRole("button", { name: "Route A" }));
 
     expect(
       screen.getByRole("heading", { name: "Route A checkpoints" }),
