@@ -23,3 +23,5 @@ pytest
 ## Endpoints
 
 - `GET /api/health` — service health
+- `POST /api/plan` — ranked routes, checkpoints, and recommendation
+- `POST /api/heatmap` — corridor risk for hours 0 through 48

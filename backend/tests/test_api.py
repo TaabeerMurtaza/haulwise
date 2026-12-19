@@ -1,0 +1,132 @@
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+import pytest
+from rest_framework.test import APIClient
+
+from apps.routing.directions import RawRoute
+from apps.routing.geocode import Place
+from apps.weather.interpolate import HourlySeries
+
+
+PLAN_PAYLOAD = {
+    "origin": "Chicago, IL",
+    "destination": "Dallas, TX",
+    "departure_at": "2026-12-20T08:00:00",
+    "load_weight_lb": 36000,
+    "sample_interval_miles": 25,
+}
+
+
+def _series(hours: int = 72) -> HourlySeries:
+    start = datetime(2026, 12, 20, 0, tzinfo=timezone.utc)
+    times = [start + timedelta(hours=offset) for offset in range(hours)]
+    return HourlySeries(
+        times=times,
+        wind_mph=[12.0] * hours,
+        rain_in_hr=[0.0] * hours,
+        snow_in_hr=[0.0] * hours,
+    )
+
+
+def _raw_route(route_id_offset: float, duration: float) -> RawRoute:
+    coordinates = [
+        (-87.6298, 41.8781),
+        (-90.0 + route_id_offset, 38.0),
+        (-96.7970, 32.7767),
+    ]
+    return RawRoute(
+        geometry={"type": "LineString", "coordinates": [list(point) for point in coordinates]},
+        coordinates=coordinates,
+        distance_miles=900 + route_id_offset,
+        duration_seconds=duration,
+        steps=[],
+    )
+
+
+@pytest.fixture
+def client():
+    return APIClient()
+
+
+@pytest.mark.django_db
+def test_plan_rejects_invalid_interval(client):
+    payload = {**PLAN_PAYLOAD, "sample_interval_miles": 15}
+    response = client.post("/api/plan", payload, format="json")
+
+    assert response.status_code == 400
+    assert "sample_interval_miles" in response.json()["fields"]
+
+
+@pytest.mark.django_db
+def test_plan_rejects_non_positive_load(client):
+    payload = {**PLAN_PAYLOAD, "load_weight_lb": 0}
+    response = client.post("/api/plan", payload, format="json")
+
+    assert response.status_code == 400
+    assert "load_weight_lb" in response.json()["fields"]
+
+
+@pytest.mark.django_db
+def test_plan_returns_ranked_routes_with_checkpoints(client):
+    places = {
+        "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
+        "Dallas, TX": Place("Dallas, Texas, United States", -96.7970, 32.7767),
+    }
+
+    def fake_geocode(query: str) -> Place:
+        return places[query]
+
+    routes = [
+        _raw_route(0, 54000),
+        _raw_route(1, 55000),
+        _raw_route(2, 56000),
+    ]
+
+    with (
+        patch("apps.routing.planner.geocode", side_effect=fake_geocode),
+        patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
+        patch("apps.routing.planner.fetch_routes", return_value=routes),
+        patch(
+            "apps.routing.planner.fetch_hourly",
+            side_effect=lambda coords: [_series() for _ in coords],
+        ),
+    ):
+        response = client.post("/api/plan", PLAN_PAYLOAD, format="json")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["recommended_route_id"] == body["routes"][0]["id"]
+    assert len(body["routes"]) == 3
+    assert body["origin"]["timezone"] == "America/Chicago"
+    assert body["routes"][0]["checkpoints"]
+    assert body["routes"][0]["checkpoints"][0]["risk"] == "low"
+    assert "average_risk" in body["routes"][0]
+
+
+@pytest.mark.django_db
+def test_heatmap_returns_49_hourly_risk_values(client):
+    payload = {
+        "load_weight_lb": 36000,
+        "routes": [
+            {
+                "id": "route-1",
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[-87.6298, 41.8781], [-96.7970, 32.7767]],
+                },
+            }
+        ],
+    }
+
+    with patch(
+        "apps.routing.planner.fetch_hourly",
+        side_effect=lambda coords: [_series(hours=72) for _ in coords],
+    ):
+        response = client.post("/api/heatmap", payload, format="json")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["hour_labels"]) == 49
+    assert body["points"]
+    assert len(body["points"][0]["risk_by_hour"]) == 49
