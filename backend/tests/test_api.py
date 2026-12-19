@@ -19,8 +19,8 @@ PLAN_PAYLOAD = {
 }
 
 
-def _series(hours: int = 72) -> HourlySeries:
-    start = datetime(2026, 12, 20, 0, tzinfo=timezone.utc)
+def _series(hours: int = 96) -> HourlySeries:
+    start = datetime(2026, 12, 19, 0, tzinfo=timezone.utc)
     times = [start + timedelta(hours=offset) for offset in range(hours)]
     return HourlySeries(
         times=times,
@@ -85,6 +85,10 @@ def test_plan_returns_ranked_routes_with_checkpoints(client):
     ]
 
     with (
+        patch(
+            "apps.routing.planner.current_time",
+            return_value=datetime(2026, 12, 19, 15, tzinfo=timezone.utc),
+        ),
         patch("apps.routing.planner.geocode", side_effect=fake_geocode),
         patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
         patch("apps.routing.planner.fetch_routes", return_value=routes),
@@ -121,6 +125,10 @@ def test_plan_rejects_same_origin_and_destination(client):
     )
 
     with (
+        patch(
+            "apps.routing.planner.current_time",
+            return_value=datetime(2026, 12, 19, 15, tzinfo=timezone.utc),
+        ),
         patch("apps.routing.planner.geocode", return_value=chicago),
         patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
         patch("apps.routing.planner.fetch_routes", return_value=[same_city_route]),
@@ -146,6 +154,10 @@ def test_plan_returns_502_when_timezone_lookup_fails(client):
     }
 
     with (
+        patch(
+            "apps.routing.planner.current_time",
+            return_value=datetime(2026, 12, 19, 15, tzinfo=timezone.utc),
+        ),
         patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
         patch(
             "apps.routing.planner.timezone_name",
@@ -172,6 +184,10 @@ def test_plan_returns_502_when_weather_fetch_fails(client):
     ]
 
     with (
+        patch(
+            "apps.routing.planner.current_time",
+            return_value=datetime(2026, 12, 19, 15, tzinfo=timezone.utc),
+        ),
         patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
         patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
         patch("apps.routing.planner.fetch_routes", return_value=routes),
@@ -185,6 +201,29 @@ def test_plan_returns_502_when_weather_fetch_fails(client):
     assert response.status_code == 502
     assert "application/json" in response["Content-Type"]
     assert response.json()["error"] == "Weather service failed"
+
+
+@pytest.mark.django_db
+def test_plan_rejects_past_departure(client):
+    now = datetime(2026, 12, 19, 15, tzinfo=timezone.utc)
+    payload = {**PLAN_PAYLOAD, "departure_at": "2026-12-19T08:00:00"}
+    places = {
+        "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
+        "Dallas, TX": Place("Dallas, Texas, United States", -96.7970, 32.7767),
+    }
+
+    with (
+        patch("apps.routing.planner.current_time", return_value=now),
+        patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
+        patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
+    ):
+        response = client.post("/api/plan", payload, format="json")
+
+    assert response.status_code == 400
+    assert "application/json" in response["Content-Type"]
+    body = response.json()
+    assert body["error"] == "Departure must be in the future."
+    assert "departure_at" in body["fields"]
 
 
 @pytest.mark.django_db
@@ -290,7 +329,7 @@ def test_heatmap_returns_trip_window_hours_and_weather(client):
         patch(
             "apps.routing.planner.fetch_hourly",
             side_effect=lambda coords, forecast_days=3: [
-                _series(hours=72) for _ in coords
+                _series() for _ in coords
             ],
         ),
     ):
@@ -332,7 +371,7 @@ def test_heatmap_starts_at_the_current_hour_when_departure_is_soon(client):
         patch(
             "apps.routing.planner.fetch_hourly",
             side_effect=lambda coords, forecast_days=3: [
-                _series(hours=72) for _ in coords
+                _series() for _ in coords
             ],
         ),
     ):

@@ -153,6 +153,12 @@ def build_plan(payload: dict) -> dict:
         raise PlanError("Weather service failed", 502) from exc
     departure = _parse_departure(data["departure_at"], origin_tz)
     now = current_time()
+    if departure <= now:
+        raise PlanError(
+            "Departure must be in the future.",
+            400,
+            {"departure_at": "must be in the future"},
+        )
     if departure > departure_limit(now):
         raise PlanError(DEPARTURE_LIMIT_MESSAGE, 400, {"departure_at": "too far ahead"})
 
@@ -204,7 +210,10 @@ def build_plan(payload: dict) -> dict:
         checkpoint_risks = []
         for sample, elapsed_seconds in zip(samples, elapsed):
             arrival = departure + timedelta(seconds=elapsed_seconds)
-            weather = weather_at(weather_series[series_index], arrival)
+            try:
+                weather = weather_at(weather_series[series_index], arrival)
+            except ValueError as exc:
+                raise PlanError("Weather service failed", 502) from exc
             series_index += 1
             risk = checkpoint_risk(
                 weather.wind_mph,
@@ -348,7 +357,10 @@ def build_heatmap(payload: dict) -> dict:
         rains = []
         snows = []
         for hour in hours:
-            weather = weather_at(series, hour)
+            try:
+                weather = weather_at(series, hour)
+            except ValueError as exc:
+                raise PlanError("Weather service failed", 502) from exc
             risks.append(
                 checkpoint_risk(
                     weather.wind_mph,

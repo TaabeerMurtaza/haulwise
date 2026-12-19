@@ -34,9 +34,11 @@ def weather_at(series: HourlySeries, when: datetime) -> WeatherAtTime:
     target = _as_utc(when)
     times = [_as_utc(item) for item in series.times]
 
-    if target <= times[0]:
+    if target < times[0] or target > times[-1]:
+        raise ValueError("weather is unavailable for the requested time")
+    if target == times[0]:
         return WeatherAtTime(series.wind_mph[0], series.rain_in_hr[0], series.snow_in_hr[0])
-    if target >= times[-1]:
+    if target == times[-1]:
         return WeatherAtTime(
             series.wind_mph[-1], series.rain_in_hr[-1], series.snow_in_hr[-1]
         )

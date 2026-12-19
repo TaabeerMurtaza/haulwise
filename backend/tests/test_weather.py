@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
+import pytest
+
 from apps.weather.client import fetch_hourly
 from apps.weather.interpolate import HourlySeries, weather_at
 
@@ -30,6 +32,16 @@ def test_weather_at_midpoint_interpolates_linearly():
     assert weather.wind_mph == 15
     assert weather.rain_in_hr == 0.1
     assert weather.snow_in_hr == 0.2
+
+
+def test_weather_at_rejects_time_before_series():
+    with pytest.raises(ValueError, match="weather is unavailable for the requested time"):
+        weather_at(SERIES, datetime(2026, 12, 20, 7, tzinfo=timezone.utc))
+
+
+def test_weather_at_rejects_time_after_series():
+    with pytest.raises(ValueError, match="weather is unavailable for the requested time"):
+        weather_at(SERIES, datetime(2026, 12, 20, 10, tzinfo=timezone.utc))
 
 
 def test_fetch_hourly_normalizes_open_meteo_payload():
