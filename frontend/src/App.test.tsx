@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -6,11 +6,14 @@ import App from "./App";
 vi.mock("./components/RouteMap", () => ({
   RouteMap: ({
     selectedRouteId,
+    heatmapHour,
   }: {
     selectedRouteId: string;
+    heatmapHour?: number;
   }) => (
     <div role="region" aria-label="Route map">
       Selected {selectedRouteId}
+      {heatmapHour !== undefined ? ` Hour ${heatmapHour}` : ""}
     </div>
   ),
 }));
@@ -91,6 +94,22 @@ const PLAN_RESPONSE = {
   ],
 };
 
+const HEATMAP_RESPONSE = {
+  generated_at: "2026-12-19T13:00:00Z",
+  hour_labels: Array.from({ length: 49 }, (_, hour) =>
+    new Date(Date.UTC(2026, 11, 19, 13 + hour)).toISOString().replace(".000Z", "Z"),
+  ),
+  points: [
+    {
+      lat: 41.88,
+      lon: -87.63,
+      risk_by_hour: Array.from({ length: 49 }, (_, hour) =>
+        hour === 12 ? "high" : "low",
+      ),
+    },
+  ],
+};
+
 function mockApi(planBody: unknown, ok = true) {
   vi.stubGlobal(
     "fetch",
@@ -100,6 +119,12 @@ function mockApi(planBody: unknown, ok = true) {
         return {
           ok: true,
           json: async () => ({ results: [] }),
+        };
+      }
+      if (url === "/api/heatmap") {
+        return {
+          ok: true,
+          json: async () => HEATMAP_RESPONSE,
         };
       }
       return {
@@ -155,7 +180,7 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: "Route B checkpoints" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Selected route-2")).toBeInTheDocument();
+    expect(screen.getByText(/Selected route-2/)).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith(
       "/api/plan",
       expect.objectContaining({ method: "POST" }),
@@ -181,7 +206,37 @@ describe("App", () => {
       screen.getByRole("heading", { name: "Route A checkpoints" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Mile 50.0")).toBeInTheDocument();
-    expect(screen.getByText("Selected route-1")).toBeInTheDocument();
+    expect(screen.getByText(/Selected route-1/)).toBeInTheDocument();
+  });
+
+  it("loads the corridor heatmap once and updates the hour from the slider", async () => {
+    const user = userEvent.setup();
+    mockApi(PLAN_RESPONSE);
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
+    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
+    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
+    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(await screen.findByLabelText("Forecast hour")).toBeInTheDocument();
+    expect(screen.getByText(/Hour 0 ·/)).toBeInTheDocument();
+    expect(screen.getByText("Selected route-2 Hour 0")).toBeInTheDocument();
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/heatmap"),
+    ).toHaveLength(1);
+
+    fireEvent.change(screen.getByLabelText("Forecast hour"), {
+      target: { value: "1" },
+    });
+
+    expect(screen.getByText(/Hour 1 ·/)).toBeInTheDocument();
+    expect(screen.getByText("Selected route-2 Hour 1")).toBeInTheDocument();
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/heatmap"),
+    ).toHaveLength(1);
   });
 
   it("shows an error when planning fails", async () => {

@@ -67,6 +67,26 @@ export interface PlanRequest {
   sample_interval_miles: SampleInterval;
 }
 
+export interface HeatmapPoint {
+  lat: number;
+  lon: number;
+  risk_by_hour: RiskClass[];
+}
+
+export interface HeatmapResponse {
+  generated_at: string;
+  hour_labels: string[];
+  points: HeatmapPoint[];
+}
+
+export interface HeatmapRequest {
+  load_weight_lb: number;
+  routes: Array<{
+    id: string;
+    geometry: RouteResult["geometry"];
+  }>;
+}
+
 export interface ApiError {
   error: string;
   fields?: Record<string, string>;

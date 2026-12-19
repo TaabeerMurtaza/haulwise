@@ -1,35 +1,62 @@
 import { useState } from "react";
 import { CheckpointList } from "../components/CheckpointList";
+import { HeatmapSlider } from "../components/HeatmapSlider";
 import { RouteCards } from "../components/RouteCards";
 import { RouteMap } from "../components/RouteMap";
 import { TripForm } from "../components/TripForm";
-import { requestPlan } from "../lib/api";
-import type { PlanRequest, PlanResponse } from "../lib/types";
+import { requestHeatmap, requestPlan } from "../lib/api";
+import { formatDateTime } from "../lib/format";
+import type { HeatmapResponse, PlanRequest, PlanResponse } from "../lib/types";
 
 export function PlannerPage() {
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
+  const [heatmapError, setHeatmapError] = useState<string | null>(null);
+  const [heatmapHour, setHeatmapHour] = useState(0);
 
   async function handleSubmit(payload: PlanRequest) {
     setLoading(true);
     setError(null);
+    setHeatmap(null);
+    setHeatmapError(null);
+    setHeatmapHour(0);
     try {
       const result = await requestPlan(payload);
       setPlan(result);
       setSelectedRouteId(result.recommended_route_id);
+      setLoading(false);
+      try {
+        const heatmapResult = await requestHeatmap({
+          load_weight_lb: result.load_weight_lb,
+          routes: result.routes.map((route) => ({
+            id: route.id,
+            geometry: route.geometry,
+          })),
+        });
+        setHeatmap(heatmapResult);
+      } catch (caught) {
+        setHeatmapError(
+          caught instanceof Error
+            ? caught.message
+            : "Unable to load the corridor heatmap.",
+        );
+      }
     } catch (caught) {
       setPlan(null);
       setSelectedRouteId(null);
       setError(caught instanceof Error ? caught.message : "Unable to plan this trip.");
-    } finally {
       setLoading(false);
     }
   }
 
   const selectedRoute =
     plan?.routes.find((route) => route.id === selectedRouteId) ?? plan?.routes[0];
+  const hourLabel = heatmap?.hour_labels[heatmapHour]
+    ? formatDateTime(heatmap.hour_labels[heatmapHour], plan?.destination.timezone)
+    : "";
 
   return (
     <div className="app-shell">
@@ -63,7 +90,21 @@ export function PlannerPage() {
             routes={plan.routes}
             selectedRouteId={selectedRoute.id}
             timeZone={plan.destination.timezone}
+            heatmapPoints={heatmap?.points}
+            heatmapHour={heatmap ? heatmapHour : undefined}
           />
+          {heatmap ? (
+            <HeatmapSlider
+              hour={heatmapHour}
+              hourLabel={hourLabel}
+              onChange={setHeatmapHour}
+            />
+          ) : null}
+          {heatmapError ? (
+            <p className="status error" role="alert">
+              {heatmapError}
+            </p>
+          ) : null}
           <RouteCards
             routes={plan.routes}
             recommendedRouteId={plan.recommended_route_id}

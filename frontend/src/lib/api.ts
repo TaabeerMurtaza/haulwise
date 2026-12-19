@@ -1,5 +1,7 @@
 import type {
   ApiError,
+  HeatmapRequest,
+  HeatmapResponse,
   PlaceSuggestion,
   PlanRequest,
   PlanResponse,
@@ -58,4 +60,25 @@ export async function requestPlan(payload: PlanRequest): Promise<PlanResponse> {
   }
 
   return body as PlanResponse;
+}
+
+export async function requestHeatmap(
+  payload: HeatmapRequest,
+): Promise<HeatmapResponse> {
+  const response = await fetch("/api/heatmap", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  const body = (await response.json()) as HeatmapResponse | ApiError;
+  if (!response.ok) {
+    const message =
+      "error" in body && body.error
+        ? body.error
+        : "Unable to load the corridor heatmap.";
+    throw new Error(message);
+  }
+
+  return body as HeatmapResponse;
 }

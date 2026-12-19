@@ -9,12 +9,19 @@ import type { FeatureCollection, LineString, Point } from "geojson";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { formatDateTime } from "../lib/format";
 import { RISK_COLOR, RISK_LABEL, ROUTE_COLOR } from "../lib/risk";
-import type { Checkpoint, RiskClass, RouteResult } from "../lib/types";
+import type {
+  Checkpoint,
+  HeatmapPoint,
+  RiskClass,
+  RouteResult,
+} from "../lib/types";
 
 interface RouteMapProps {
   routes: RouteResult[];
   selectedRouteId: string;
   timeZone: string;
+  heatmapPoints?: HeatmapPoint[];
+  heatmapHour?: number;
 }
 
 interface PopupState {
@@ -49,7 +56,13 @@ function routeBounds(
   ];
 }
 
-export function RouteMap({ routes, selectedRouteId, timeZone }: RouteMapProps) {
+export function RouteMap({
+  routes,
+  selectedRouteId,
+  timeZone,
+  heatmapPoints = [],
+  heatmapHour = 0,
+}: RouteMapProps) {
   const token = import.meta.env.VITE_MAPBOX_TOKEN;
   const [popup, setPopup] = useState<PopupState | null>(null);
   const selectedRoute =
@@ -70,6 +83,27 @@ export function RouteMap({ routes, selectedRouteId, timeZone }: RouteMapProps) {
       })),
     }),
     [routes, selectedRouteId],
+  );
+
+  const heatmapCollection = useMemo<FeatureCollection<Point>>(
+    () => ({
+      type: "FeatureCollection",
+      features: heatmapPoints.map((point) => {
+        const risk = point.risk_by_hour[heatmapHour] ?? "low";
+        return {
+          type: "Feature",
+          properties: {
+            risk,
+            color: RISK_COLOR[risk],
+          },
+          geometry: {
+            type: "Point",
+            coordinates: [point.lon, point.lat],
+          },
+        };
+      }),
+    }),
+    [heatmapHour, heatmapPoints],
   );
 
   const checkpointCollection = useMemo<FeatureCollection<Point>>(
@@ -148,6 +182,18 @@ export function RouteMap({ routes, selectedRouteId, timeZone }: RouteMapProps) {
         onMouseMove={showCheckpoint}
         cursor={popup ? "pointer" : "grab"}
       >
+        <Source id="heatmap" type="geojson" data={heatmapCollection}>
+          <Layer
+            id="heatmap-circles"
+            type="circle"
+            paint={{
+              "circle-radius": 10,
+              "circle-color": ["get", "color"],
+              "circle-opacity": 0.35,
+              "circle-blur": 0.4,
+            }}
+          />
+        </Source>
         <Source id="routes" type="geojson" data={routeCollection}>
           <Layer
             id="route-lines"

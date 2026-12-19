@@ -26,12 +26,17 @@ export function PlaceField({
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [lockedLabel, setLockedLabel] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const query = value.trim();
   const open =
-    query.length >= 3 && query !== lockedLabel && suggestions.length > 0;
+    focused &&
+    !disabled &&
+    query.length >= 3 &&
+    query !== lockedLabel &&
+    suggestions.length > 0;
 
   useEffect(() => {
-    if (query.length < 3 || query === lockedLabel) {
+    if (disabled || query.length < 3 || query === lockedLabel) {
       return;
     }
 
@@ -52,7 +57,7 @@ export function PlaceField({
       window.clearTimeout(handle);
       controller.abort();
     };
-  }, [lockedLabel, query]);
+  }, [disabled, lockedLabel, query]);
 
   function choose(place: PlaceSuggestion) {
     setLockedLabel(place.label);
@@ -118,6 +123,10 @@ export function PlaceField({
           aria-controls={listId}
           aria-autocomplete="list"
           required
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            window.setTimeout(() => setFocused(false), 150);
+          }}
           onChange={(event) => {
             setLockedLabel(null);
             onChange(event.target.value);

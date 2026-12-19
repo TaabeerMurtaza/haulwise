@@ -286,6 +286,65 @@
   margin: 4px 0 0;
 }
 
+.heatmap-slider {
+  margin-top: 16px;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid #d5deea;
+  border-radius: 12px;
+}
+
+.heatmap-slider-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.heatmap-slider h2,
+.heatmap-slider p {
+  margin: 0;
+}
+
+.heatmap-slider h2 {
+  font-size: 1.05rem;
+}
+
+.heatmap-slider p {
+  color: #3d4f66;
+}
+
+.heatmap-slider label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #3d4f66;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.heatmap-slider input[type="range"] {
+  width: 100%;
+}
+
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #3d4f66;
+  font-size: 0.85rem;
+}
+
+.heatmap-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .checkpoint-list {
   margin-top: 24px;
   padding: 20px;
