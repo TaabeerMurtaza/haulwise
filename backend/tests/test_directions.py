@@ -30,6 +30,7 @@ def test_geocode_returns_place_from_mapbox():
             {
                 "place_name": "Chicago, Illinois, United States",
                 "center": [-87.6298, 41.8781],
+                "relevance": 1,
             }
         ]
     }
@@ -50,6 +51,45 @@ def test_geocode_raises_when_no_match():
     with patch("apps.routing.geocode.requests.get", return_value=response):
         with pytest.raises(GeocodeError):
             geocode("not-a-real-place")
+
+
+def test_geocode_rejects_weak_nonsense_match():
+    response = Mock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = {
+        "features": [
+            {
+                "place_name": "Plače 123, 5270 Ajdovščina, Slovenia",
+                "center": [13.909, 45.887],
+                "relevance": 0.4,
+            }
+        ]
+    }
+
+    with patch("apps.routing.geocode.requests.get", return_value=response):
+        with pytest.raises(GeocodeError, match="No geocoding match for zzzz-not-a-place-123"):
+            geocode("zzzz-not-a-place-123")
+
+
+def test_geocode_accepts_chicago_when_relevance_is_low_but_tokens_match():
+    response = Mock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = {
+        "features": [
+            {
+                "place_name": "Chicago, Illinois, United States",
+                "center": [-87.6298, 41.8781],
+                "relevance": 0.5,
+            }
+        ]
+    }
+
+    with patch("apps.routing.geocode.requests.get", return_value=response):
+        place = geocode("Chicago, IL")
+
+    assert place.label == "Chicago, Illinois, United States"
+    assert place.lon == -87.6298
+    assert place.lat == 41.8781
 
 
 def test_duplicate_routes_are_detected():

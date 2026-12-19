@@ -34,5 +34,18 @@ def geocode(query: str) -> Place:
         raise GeocodeError(f"No geocoding match for {query}")
 
     feature = features[0]
+    if not _is_acceptable_match(query, feature):
+        raise GeocodeError(f"No geocoding match for {query}")
+
     lon, lat = feature["center"]
     return Place(label=feature.get("place_name") or query, lon=float(lon), lat=float(lat))
+
+
+def _is_acceptable_match(query: str, feature: dict) -> bool:
+    relevance = feature.get("relevance")
+    if relevance is not None and float(relevance) >= 0.8:
+        return True
+
+    place_name = (feature.get("place_name") or "").lower()
+    tokens = [token.strip(".,;:!?()[]{}\"'") for token in query.split()]
+    return all(token.lower() in place_name for token in tokens if len(token) >= 4)
