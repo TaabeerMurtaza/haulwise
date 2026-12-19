@@ -7,13 +7,16 @@ vi.mock("./components/RouteMap", () => ({
   RouteMap: ({
     selectedRouteId,
     heatmapHour,
+    heatmapVisible,
   }: {
     selectedRouteId: string;
     heatmapHour?: number;
+    heatmapVisible?: boolean;
   }) => (
     <div role="region" aria-label="Route map">
       Selected {selectedRouteId}
       {heatmapHour !== undefined ? ` Hour ${heatmapHour}` : ""}
+      {heatmapVisible === false ? " Heatmap hidden" : ""}
     </div>
   ),
 }));
@@ -222,6 +225,42 @@ describe("App", () => {
     expect(screen.getByText(/Selected route-1/)).toBeInTheDocument();
   });
 
+  it("shows corridor weather loading until the heatmap arrives", async () => {
+    const user = userEvent.setup();
+    let resolveHeatmap: ((value: unknown) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.startsWith("/api/places")) {
+          return { ok: true, json: async () => ({ results: [] }) };
+        }
+        if (url === "/api/heatmap") {
+          return {
+            ok: true,
+            json: () =>
+              new Promise((resolve) => {
+                resolveHeatmap = resolve;
+              }),
+          };
+        }
+        return { ok: true, json: async () => PLAN_RESPONSE };
+      }),
+    );
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
+    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
+    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
+    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(await screen.findByText("Loading corridor weather…")).toBeInTheDocument();
+    resolveHeatmap?.(HEATMAP_RESPONSE);
+    expect(await screen.findByLabelText("Forecast hour")).toBeInTheDocument();
+  });
+
   it("loads the corridor heatmap once and updates the hour from the slider", async () => {
     const user = userEvent.setup();
     mockApi(PLAN_RESPONSE);
@@ -250,6 +289,9 @@ describe("App", () => {
     expect(
       vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/heatmap"),
     ).toHaveLength(1);
+
+    await user.click(screen.getByLabelText("Show corridor weather"));
+    expect(screen.getByText("Selected route-2 Hour 1 Heatmap hidden")).toBeInTheDocument();
   });
 
   it("shows an error when planning fails", async () => {

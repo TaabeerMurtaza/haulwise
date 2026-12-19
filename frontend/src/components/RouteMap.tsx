@@ -8,6 +8,7 @@ import Map, {
 import type { FeatureCollection, LineString, Point } from "geojson";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { formatDateTime } from "../lib/format";
+import { buildHeatmapImage, nearestHeatmapPoint } from "../lib/heatmapField";
 import { RISK_COLOR, RISK_LABEL, ROUTE_COLOR } from "../lib/risk";
 import type {
   Checkpoint,
@@ -22,12 +23,19 @@ interface RouteMapProps {
   timeZone: string;
   heatmapPoints?: HeatmapPoint[];
   heatmapHour?: number;
+  heatmapVisible?: boolean;
 }
 
 interface PopupState {
   longitude: number;
   latitude: number;
-  checkpoint: Checkpoint;
+  checkpoint?: Checkpoint;
+  corridor?: {
+    risk: RiskClass;
+    wind_mph: number;
+    rain_in_hr: number;
+    snow_in_hr: number;
+  };
 }
 
 function routeBounds(
@@ -62,6 +70,7 @@ export function RouteMap({
   timeZone,
   heatmapPoints = [],
   heatmapHour = 0,
+  heatmapVisible = true,
 }: RouteMapProps) {
   const token = import.meta.env.VITE_MAPBOX_TOKEN;
   const [popup, setPopup] = useState<PopupState | null>(null);
@@ -85,25 +94,12 @@ export function RouteMap({
     [routes, selectedRouteId],
   );
 
-  const heatmapCollection = useMemo<FeatureCollection<Point>>(
-    () => ({
-      type: "FeatureCollection",
-      features: heatmapPoints.map((point) => {
-        const risk = point.risk_by_hour[heatmapHour] ?? "low";
-        return {
-          type: "Feature",
-          properties: {
-            risk,
-            color: RISK_COLOR[risk],
-          },
-          geometry: {
-            type: "Point",
-            coordinates: [point.lon, point.lat],
-          },
-        };
-      }),
-    }),
-    [heatmapHour, heatmapPoints],
+  const heatmapImage = useMemo(
+    () =>
+      heatmapVisible
+        ? buildHeatmapImage(heatmapPoints, heatmapHour, routes)
+        : null,
+    [heatmapHour, heatmapPoints, heatmapVisible, routes],
   );
 
   const checkpointCollection = useMemo<FeatureCollection<Point>>(
@@ -139,24 +135,46 @@ export function RouteMap({
 
   function showCheckpoint(event: MapMouseEvent) {
     const feature = event.features?.[0];
-    if (!feature || feature.geometry.type !== "Point") {
+    if (feature && feature.geometry.type === "Point") {
+      const [longitude, latitude] = feature.geometry.coordinates;
+      const properties = feature.properties ?? {};
+      setPopup({
+        longitude,
+        latitude,
+        checkpoint: {
+          mile: Number(properties.mile),
+          lat: latitude,
+          lon: longitude,
+          arrival_at: String(properties.arrival_at),
+          wind_mph: Number(properties.wind_mph),
+          rain_in_hr: Number(properties.rain_in_hr),
+          snow_in_hr: Number(properties.snow_in_hr),
+          risk: properties.risk as RiskClass,
+          risk_drivers: [],
+        },
+      });
       return;
     }
-    const [longitude, latitude] = feature.geometry.coordinates;
-    const properties = feature.properties ?? {};
+
+    if (!heatmapVisible || heatmapPoints.length === 0) {
+      return;
+    }
+    const point = nearestHeatmapPoint(
+      event.lngLat.lat,
+      event.lngLat.lng,
+      heatmapPoints,
+    );
+    if (!point) {
+      return;
+    }
     setPopup({
-      longitude,
-      latitude,
-      checkpoint: {
-        mile: Number(properties.mile),
-        lat: latitude,
-        lon: longitude,
-        arrival_at: String(properties.arrival_at),
-        wind_mph: Number(properties.wind_mph),
-        rain_in_hr: Number(properties.rain_in_hr),
-        snow_in_hr: Number(properties.snow_in_hr),
-        risk: properties.risk as RiskClass,
-        risk_drivers: [],
+      longitude: point.lon,
+      latitude: point.lat,
+      corridor: {
+        risk: point.risk_by_hour[heatmapHour] ?? "low",
+        wind_mph: point.wind_mph_by_hour[heatmapHour] ?? 0,
+        rain_in_hr: point.rain_in_hr_by_hour[heatmapHour] ?? 0,
+        snow_in_hr: point.snow_in_hr_by_hour[heatmapHour] ?? 0,
       },
     });
   }
@@ -182,18 +200,23 @@ export function RouteMap({
         onMouseMove={showCheckpoint}
         cursor={popup ? "pointer" : "grab"}
       >
-        <Source id="heatmap" type="geojson" data={heatmapCollection}>
-          <Layer
-            id="heatmap-circles"
-            type="circle"
-            paint={{
-              "circle-radius": 10,
-              "circle-color": ["get", "color"],
-              "circle-opacity": 0.35,
-              "circle-blur": 0.4,
-            }}
-          />
-        </Source>
+        {heatmapImage ? (
+          <Source
+            id="heatmap"
+            type="image"
+            url={heatmapImage.url}
+            coordinates={heatmapImage.coordinates}
+          >
+            <Layer
+              id="heatmap-field"
+              type="raster"
+              paint={{
+                "raster-opacity": 0.9,
+                "raster-fade-duration": 0,
+              }}
+            />
+          </Source>
+        ) : null}
         <Source id="routes" type="geojson" data={routeCollection}>
           <Layer
             id="route-lines"
@@ -236,12 +259,24 @@ export function RouteMap({
             onClose={() => setPopup(null)}
           >
             <div className="checkpoint-popup">
-              <strong>Mile {popup.checkpoint.mile.toFixed(1)}</strong>
-              <p>{RISK_LABEL[popup.checkpoint.risk]}</p>
-              <p>{formatDateTime(popup.checkpoint.arrival_at, timeZone)}</p>
-              <p>{popup.checkpoint.wind_mph.toFixed(1)} mph wind</p>
-              <p>{popup.checkpoint.rain_in_hr.toFixed(2)} in/hr rain</p>
-              <p>{popup.checkpoint.snow_in_hr.toFixed(2)} in/hr snow</p>
+              {popup.checkpoint ? (
+                <>
+                  <strong>Mile {popup.checkpoint.mile.toFixed(1)}</strong>
+                  <p>{RISK_LABEL[popup.checkpoint.risk]}</p>
+                  <p>{formatDateTime(popup.checkpoint.arrival_at, timeZone)}</p>
+                  <p>{popup.checkpoint.wind_mph.toFixed(1)} mph wind</p>
+                  <p>{popup.checkpoint.rain_in_hr.toFixed(2)} in/hr rain</p>
+                  <p>{popup.checkpoint.snow_in_hr.toFixed(2)} in/hr snow</p>
+                </>
+              ) : popup.corridor ? (
+                <>
+                  <strong>Corridor weather</strong>
+                  <p>{RISK_LABEL[popup.corridor.risk]}</p>
+                  <p>{popup.corridor.wind_mph.toFixed(1)} mph wind</p>
+                  <p>{popup.corridor.rain_in_hr.toFixed(2)} in/hr rain</p>
+                  <p>{popup.corridor.snow_in_hr.toFixed(2)} in/hr snow</p>
+                </>
+              ) : null}
             </div>
           </Popup>
         ) : null}

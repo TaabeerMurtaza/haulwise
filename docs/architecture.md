@@ -39,7 +39,7 @@ Single planner page:
 - Trip form with place autocomplete and origin current location
 - Map with three routes and risk-colored checkpoints
 - Route cards and checkpoint list
-- Corridor heatmap with a 0–48 hour slider
+- Corridor heatmap with a trip-window slider, hover weather, and an overlay toggle
 
 The Mapbox public token is used only for map tiles. Routing and weather credentials stay on the server.
 
@@ -49,4 +49,4 @@ Checkpoints are placed at mile 0, every N miles, and at the destination. N is 10
 
 ## Heatmap
 
-The corridor is the union of the three routes buffered by 25 miles. Grid points are classified for each hour of the trip window, including one hour before departure and one hour after the latest arrival. If departure is less than one hour away, the window starts at the current hour. Load rules apply. The client stores the full hourly series and updates the map from the slider index.
+The corridor is the union of the three routes buffered by 25 miles. Grid points are classified for each hour of the trip window, including one hour before departure and one hour after the latest arrival. If departure is less than one hour away, the window starts at the current hour. Load rules apply. The client stores the full hourly series, interpolates those samples into a continuous risk field, and updates the map from the slider index. Hovering the corridor shows risk, wind, rain, and snow for the selected hour.

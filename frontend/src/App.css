@@ -286,6 +286,15 @@
   margin: 4px 0 0;
 }
 
+.heatmap-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: #3d4f66;
+  font-weight: 600;
+}
+
 .heatmap-slider {
   margin-top: 16px;
   padding: 18px 20px;

@@ -16,6 +16,8 @@ export function PlannerPage() {
   const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
   const [heatmapError, setHeatmapError] = useState<string | null>(null);
   const [heatmapHour, setHeatmapHour] = useState(0);
+  const [heatmapLoading, setHeatmapLoading] = useState(false);
+  const [heatmapVisible, setHeatmapVisible] = useState(true);
 
   async function handleSubmit(payload: PlanRequest) {
     setLoading(true);
@@ -23,6 +25,8 @@ export function PlannerPage() {
     setHeatmap(null);
     setHeatmapError(null);
     setHeatmapHour(0);
+    setHeatmapLoading(true);
+    setHeatmapVisible(true);
     try {
       const result = await requestPlan(payload);
       setPlan(result);
@@ -45,12 +49,15 @@ export function PlannerPage() {
             ? caught.message
             : "Unable to load the corridor heatmap.",
         );
+      } finally {
+        setHeatmapLoading(false);
       }
     } catch (caught) {
       setPlan(null);
       setSelectedRouteId(null);
       setError(caught instanceof Error ? caught.message : "Unable to plan this trip.");
       setLoading(false);
+      setHeatmapLoading(false);
     }
   }
 
@@ -94,14 +101,28 @@ export function PlannerPage() {
             timeZone={plan.destination.timezone}
             heatmapPoints={heatmap?.points}
             heatmapHour={heatmap ? heatmapHour : undefined}
+            heatmapVisible={heatmapVisible}
           />
+          {heatmapLoading ? (
+            <p className="status">Loading corridor weather…</p>
+          ) : null}
           {heatmap ? (
-            <HeatmapSlider
-              hour={heatmapHour}
-              hourCount={heatmap.hour_labels.length}
-              hourLabel={hourLabel}
-              onChange={setHeatmapHour}
-            />
+            <>
+              <label className="heatmap-toggle">
+                <input
+                  type="checkbox"
+                  checked={heatmapVisible}
+                  onChange={(event) => setHeatmapVisible(event.target.checked)}
+                />
+                Show corridor weather
+              </label>
+              <HeatmapSlider
+                hour={heatmapHour}
+                hourCount={heatmap.hour_labels.length}
+                hourLabel={hourLabel}
+                onChange={setHeatmapHour}
+              />
+            </>
           ) : null}
           {heatmapError ? (
             <p className="status error" role="alert">
