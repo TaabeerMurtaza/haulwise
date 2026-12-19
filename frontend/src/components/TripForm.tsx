@@ -1,14 +1,28 @@
 import { useState, type FormEvent } from "react";
-import type { PlanRequest, SampleInterval } from "../lib/types";
+import { PlaceField } from "./PlaceField";
+import type { PlaceSuggestion, PlanLocation, PlanRequest, SampleInterval } from "../lib/types";
 
 interface TripFormProps {
   disabled: boolean;
   onSubmit: (payload: PlanRequest) => void;
 }
 
+function toPlanLocation(
+  query: string,
+  selected: PlaceSuggestion | null,
+): PlanLocation {
+  if (selected && selected.label === query.trim()) {
+    return selected;
+  }
+  return query.trim();
+}
+
 export function TripForm({ disabled, onSubmit }: TripFormProps) {
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
+  const [originPlace, setOriginPlace] = useState<PlaceSuggestion | null>(null);
+  const [destinationPlace, setDestinationPlace] =
+    useState<PlaceSuggestion | null>(null);
   const [departureAt, setDepartureAt] = useState("");
   const [loadWeight, setLoadWeight] = useState("");
   const [interval, setInterval] = useState<SampleInterval>(25);
@@ -16,8 +30,8 @@ export function TripForm({ disabled, onSubmit }: TripFormProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onSubmit({
-      origin: origin.trim(),
-      destination: destination.trim(),
+      origin: toPlanLocation(origin, originPlace),
+      destination: toPlanLocation(destination, destinationPlace),
       departure_at: departureAt,
       load_weight_lb: Number(loadWeight),
       sample_interval_miles: interval,
@@ -26,26 +40,35 @@ export function TripForm({ disabled, onSubmit }: TripFormProps) {
 
   return (
     <form className="trip-form" onSubmit={handleSubmit}>
-      <label>
-        Origin
-        <input
-          name="origin"
-          value={origin}
-          onChange={(event) => setOrigin(event.target.value)}
-          autoComplete="off"
-          required
-        />
-      </label>
-      <label>
-        Destination
-        <input
-          name="destination"
-          value={destination}
-          onChange={(event) => setDestination(event.target.value)}
-          autoComplete="off"
-          required
-        />
-      </label>
+      <PlaceField
+        label="Origin"
+        name="origin"
+        value={origin}
+        disabled={disabled}
+        allowCurrentLocation
+        onChange={(value) => {
+          setOrigin(value);
+          setOriginPlace(null);
+        }}
+        onSelect={(place) => {
+          setOrigin(place.label);
+          setOriginPlace(place);
+        }}
+      />
+      <PlaceField
+        label="Destination"
+        name="destination"
+        value={destination}
+        disabled={disabled}
+        onChange={(value) => {
+          setDestination(value);
+          setDestinationPlace(null);
+        }}
+        onSelect={(place) => {
+          setDestination(place.label);
+          setDestinationPlace(place);
+        }}
+      />
       <label>
         Departure
         <input

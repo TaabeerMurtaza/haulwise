@@ -51,9 +51,17 @@ export interface PlanResponse {
   routes: RouteResult[];
 }
 
+export interface PlaceSuggestion {
+  label: string;
+  lat: number;
+  lon: number;
+}
+
+export type PlanLocation = string | PlaceSuggestion;
+
 export interface PlanRequest {
-  origin: string;
-  destination: string;
+  origin: PlanLocation;
+  destination: PlanLocation;
   departure_at: string;
   load_weight_lb: number;
   sample_interval_miles: SampleInterval;

@@ -91,6 +91,25 @@ const PLAN_RESPONSE = {
   ],
 };
 
+function mockApi(planBody: unknown, ok = true) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.startsWith("/api/places")) {
+        return {
+          ok: true,
+          json: async () => ({ results: [] }),
+        };
+      }
+      return {
+        ok,
+        json: async () => planBody,
+      };
+    }),
+  );
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -117,13 +136,7 @@ describe("App", () => {
 
   it("submits the trip and shows ranked route cards", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => PLAN_RESPONSE,
-      }),
-    );
+    mockApi(PLAN_RESPONSE);
 
     render(<App />);
 
@@ -151,13 +164,7 @@ describe("App", () => {
 
   it("selects a route card and shows that route's checkpoints", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => PLAN_RESPONSE,
-      }),
-    );
+    mockApi(PLAN_RESPONSE);
 
     render(<App />);
 
@@ -179,13 +186,7 @@ describe("App", () => {
 
   it("shows an error when planning fails", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: false,
-        json: async () => ({ error: "Origin could not be geocoded" }),
-      }),
-    );
+    mockApi({ error: "Origin could not be geocoded" }, false);
 
     render(<App />);
 

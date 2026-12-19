@@ -112,6 +112,26 @@ Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
 
 `risk_by_hour` has length 49 (hours 0 through 48 inclusive). The client slider indexes this array. No extra weather fetch is required when the slider moves.
 
+## GET /api/places
+
+Query: `q` — place text. Queries shorter than 3 characters return `{ "results": [] }`.
+
+```json
+{
+  "results": [
+    { "label": "Chicago, Illinois, United States", "lat": 41.8756, "lon": -87.6244 }
+  ]
+}
+```
+
+## GET /api/places/reverse
+
+Query: `lat`, `lon`.
+
+```json
+{ "label": "Chicago, Illinois, United States", "lat": 41.8781, "lon": -87.6298 }
+```
+
 ## GET /api/health
 
 `{ "ok": true }` for deploy checks.

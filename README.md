@@ -2,12 +2,13 @@
 
 Weather-aware truck routing. Haulwise helps a driver compare three routes using weather risk, load weight, and travel time, then recommends the safest option.
 
-The app takes origin, destination, departure date/time, and load weight. It samples weather along each route at the truck’s estimated arrival time, scores checkpoints with wind, rain, snow, and load rules, and shows the result on a map with a 0–48 hour corridor heatmap.
+The app takes origin, destination, departure date/time, and load weight. Origin and destination use place autocomplete, and origin can use the current location. It samples weather along each route at the truck’s estimated arrival time, scores checkpoints with wind, rain, snow, and load rules, and shows the result on a map with a 0–48 hour corridor heatmap.
 
 ## Stack
 
 - **Frontend:** React, TypeScript, Mapbox GL
 - **Backend:** Django, Django REST Framework
+- **Place search:** Photon
 - **Routing / geocoding:** Mapbox
 - **Weather:** Open-Meteo
 
@@ -49,7 +50,7 @@ npm install
 npm run dev
 ```
 
-Copy `backend/.env.example` to `backend/.env` and set `MAPBOX_ACCESS_TOKEN`. Copy `frontend/.env.example` to `frontend/.env` and set `VITE_MAPBOX_TOKEN` for map tiles. Open-Meteo does not require a key for non-commercial use.
+Copy `backend/.env.example` to `backend/.env` and set `MAPBOX_ACCESS_TOKEN`. Copy `frontend/.env.example` to `frontend/.env` and set `VITE_MAPBOX_TOKEN` for map tiles. Place search uses Photon and does not require a key. Open-Meteo does not require a key for non-commercial use.
 
 ## Tests
 

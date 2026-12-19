@@ -23,5 +23,7 @@ pytest
 ## Endpoints
 
 - `GET /api/health` — service health
+- `GET /api/places` — place autocomplete
+- `GET /api/places/reverse` — label for a coordinate
 - `POST /api/plan` — ranked routes, checkpoints, and recommendation
 - `POST /api/heatmap` — corridor risk for hours 0 through 48

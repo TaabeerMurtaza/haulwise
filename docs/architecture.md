@@ -4,16 +4,18 @@ Haulwise is a React + Django application. The browser collects trip inputs and r
 
 ## Request flow
 
-1. The driver submits origin, destination, departure time, load weight, and sample interval.
-2. `POST /api/plan` geocodes the endpoints, requests three routes, samples checkpoints, fetches weather at each estimated arrival time, classifies risk, and ranks the routes.
-3. The UI draws the routes, checkpoints, and summaries.
-4. `POST /api/heatmap` builds a corridor grid and returns hourly risk for the next 48 hours. The slider reads cached values and does not refetch.
+1. The driver picks origin and destination from place suggestions, or uses current location for the origin.
+2. The driver submits departure time, load weight, and sample interval.
+3. `POST /api/plan` uses the selected coordinates, or geocodes a typed place name, then requests three routes, samples checkpoints, fetches weather at each estimated arrival time, classifies risk, and ranks the routes.
+4. The UI draws the routes, checkpoints, and summaries.
+5. `POST /api/heatmap` builds a corridor grid and returns hourly risk for the next 48 hours. The slider reads cached values and does not refetch.
 
 ## Services
 
 | Need | Service |
 | --- | --- |
-| Geocoding, directions, map tiles | Mapbox |
+| Place search and reverse labels | Photon (OpenStreetMap) |
+| Geocoding fallback, directions, map tiles | Mapbox |
 | Hourly wind, rain, and snow | Open-Meteo |
 
 Mapbox Directions is called with `alternatives=true`. If fewer than three distinct routes are returned, the API requests additional candidates with a motorway exclusion and perpendicular via-points, then keeps the three most distinct geometries.
@@ -34,7 +36,7 @@ Classification, aggregation, geometry, and interpolation are pure Python and do 
 
 Single planner page:
 
-- Trip form
+- Trip form with place autocomplete and origin current location
 - Map with three routes and risk-colored checkpoints
 - Route cards and checkpoint list
 - Corridor heatmap with a 0–48 hour slider

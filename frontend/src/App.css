@@ -40,15 +40,90 @@
   background: #ffffff;
   border: 1px solid #d5deea;
   border-radius: 12px;
+  overflow: visible;
 }
 
-.trip-form label {
+.trip-form label,
+.place-field label {
   display: flex;
   flex-direction: column;
   gap: 6px;
   color: #3d4f66;
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+.place-field label {
+  display: block;
+}
+
+.place-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.place-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.place-input {
+  position: relative;
+  display: block;
+}
+
+.place-input input {
+  width: 100%;
+}
+
+.current-location {
+  align-self: flex-start;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #c5d0de;
+  border-radius: 8px;
+  background: #f4f7fb;
+  color: #122033;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.place-suggestions {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid #d5deea;
+  border-radius: 8px;
+}
+
+.place-suggestions button {
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #122033;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.place-suggestions button:hover,
+.place-suggestions button:focus {
+  background: #e8f1ff;
 }
 
 .trip-form input,
@@ -62,7 +137,7 @@
   background: #ffffff;
 }
 
-.trip-form button {
+.trip-form > button {
   grid-column: 1 / -1;
   height: 44px;
   border: 0;
