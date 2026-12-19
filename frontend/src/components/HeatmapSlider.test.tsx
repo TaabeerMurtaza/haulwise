@@ -29,4 +29,20 @@ describe("HeatmapSlider", () => {
 
     expect(onChange).toHaveBeenCalledWith(1);
   });
+
+  it("marks trip start and end on the forecast slider", () => {
+    render(
+      <HeatmapSlider
+        hour={0}
+        hourCount={18}
+        hourLabel="Dec 19, 1:00 PM UTC"
+        startHour={1}
+        endHour={16}
+        onChange={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText("Start")).toBeInTheDocument();
+    expect(screen.getByText("End")).toBeInTheDocument();
+  });
 });

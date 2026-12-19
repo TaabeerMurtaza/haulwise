@@ -274,6 +274,8 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByLabelText("Forecast hour")).toBeInTheDocument();
+    expect(screen.getByText("Start")).toBeInTheDocument();
+    expect(screen.getByText("End")).toBeInTheDocument();
     expect(screen.getByText(/Hour 0 ·/)).toBeInTheDocument();
     expect(screen.getByText("Selected route-2 Hour 0")).toBeInTheDocument();
     expect(

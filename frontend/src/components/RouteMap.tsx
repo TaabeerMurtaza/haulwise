@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import Map, {
   Layer,
+  Marker,
   Popup,
   Source,
   type MapMouseEvent,
@@ -10,6 +11,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import { formatDateTime } from "../lib/format";
 import { buildHeatmapImage, nearestHeatmapPoint } from "../lib/heatmapField";
 import { RISK_COLOR, RISK_LABEL, ROUTE_COLOR } from "../lib/risk";
+import { pointAlongRoute, tripProgress } from "../lib/tripClock";
 import type {
   Checkpoint,
   HeatmapPoint,
@@ -24,6 +26,8 @@ interface RouteMapProps {
   heatmapPoints?: HeatmapPoint[];
   heatmapHour?: number;
   heatmapVisible?: boolean;
+  departureAt?: string;
+  hourAt?: string;
 }
 
 interface PopupState {
@@ -71,6 +75,8 @@ export function RouteMap({
   heatmapPoints = [],
   heatmapHour = 0,
   heatmapVisible = true,
+  departureAt,
+  hourAt,
 }: RouteMapProps) {
   const token = import.meta.env.VITE_MAPBOX_TOKEN;
   const [popup, setPopup] = useState<PopupState | null>(null);
@@ -124,6 +130,19 @@ export function RouteMap({
     }),
     [selectedRoute],
   );
+
+  const startPoint = selectedRoute?.geometry.coordinates[0];
+  const endPoint =
+    selectedRoute?.geometry.coordinates[
+      selectedRoute.geometry.coordinates.length - 1
+    ];
+  const truck =
+    selectedRoute && departureAt && hourAt
+      ? pointAlongRoute(
+          selectedRoute.geometry.coordinates,
+          tripProgress(hourAt, departureAt, selectedRoute.eta),
+        )
+      : null;
 
   if (!token) {
     return (
@@ -238,6 +257,32 @@ export function RouteMap({
             }}
           />
         </Source>
+        {startPoint ? (
+          <Marker longitude={startPoint[0]} latitude={startPoint[1]} anchor="bottom">
+            <span className="route-endpoint start">Start</span>
+          </Marker>
+        ) : null}
+        {endPoint ? (
+          <Marker longitude={endPoint[0]} latitude={endPoint[1]} anchor="bottom">
+            <span className="route-endpoint end">End</span>
+          </Marker>
+        ) : null}
+        {truck ? (
+          <Marker longitude={truck.lon} latitude={truck.lat} anchor="center">
+            <span
+              className="truck-marker"
+              style={{ transform: `rotate(${truck.bearing - 90}deg)` }}
+              aria-label="Truck location"
+            >
+              <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+                <rect x="3" y="12" width="16" height="10" rx="2" fill="#10233f" />
+                <path d="M19 14h6l4 5v3h-10z" fill="#1f4e79" />
+                <circle cx="9" cy="23" r="2.4" fill="#f4f7fb" stroke="#10233f" />
+                <circle cx="23" cy="23" r="2.4" fill="#f4f7fb" stroke="#10233f" />
+              </svg>
+            </span>
+          </Marker>
+        ) : null}
         <Source id="checkpoints" type="geojson" data={checkpointCollection}>
           <Layer
             id="checkpoint-circles"

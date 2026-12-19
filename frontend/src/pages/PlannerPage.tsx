@@ -6,6 +6,7 @@ import { RouteMap } from "../components/RouteMap";
 import { TripForm } from "../components/TripForm";
 import { requestHeatmap, requestPlan } from "../lib/api";
 import { formatDateTime } from "../lib/format";
+import { hourIndexFor } from "../lib/tripClock";
 import type { HeatmapResponse, PlanRequest, PlanResponse } from "../lib/types";
 
 export function PlannerPage() {
@@ -102,6 +103,8 @@ export function PlannerPage() {
             heatmapPoints={heatmap?.points}
             heatmapHour={heatmap ? heatmapHour : undefined}
             heatmapVisible={heatmapVisible}
+            departureAt={plan.departure_at}
+            hourAt={heatmap?.hour_labels[heatmapHour]}
           />
           {heatmapLoading ? (
             <p className="status">Loading corridor weather…</p>
@@ -120,6 +123,8 @@ export function PlannerPage() {
                 hour={heatmapHour}
                 hourCount={heatmap.hour_labels.length}
                 hourLabel={hourLabel}
+                startHour={hourIndexFor(heatmap.hour_labels, heatmap.departure_at)}
+                endHour={hourIndexFor(heatmap.hour_labels, heatmap.arrival_at)}
                 onChange={setHeatmapHour}
               />
             </>

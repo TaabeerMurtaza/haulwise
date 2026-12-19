@@ -2,13 +2,22 @@ interface HeatmapSliderProps {
   hour: number;
   hourCount: number;
   hourLabel: string;
+  startHour?: number;
+  endHour?: number;
   onChange: (hour: number) => void;
+}
+
+function markOffset(hour: number, hourCount: number): string {
+  const max = Math.max(hourCount - 1, 1);
+  return `${(hour / max) * 100}%`;
 }
 
 export function HeatmapSlider({
   hour,
   hourCount,
   hourLabel,
+  startHour,
+  endHour,
   onChange,
 }: HeatmapSliderProps) {
   return (
@@ -30,6 +39,12 @@ export function HeatmapSlider({
           onChange={(event) => onChange(Number(event.target.value))}
         />
       </label>
+      {startHour !== undefined && endHour !== undefined ? (
+        <div className="heatmap-slider-marks" aria-hidden="true">
+          <span style={{ left: markOffset(startHour, hourCount) }}>Start</span>
+          <span style={{ left: markOffset(endHour, hourCount) }}>End</span>
+        </div>
+      ) : null}
       <ul className="heatmap-legend">
         <li>
           <span className="risk-dot" style={{ background: "#2f9e44" }} />
