@@ -1,11 +1,12 @@
 .app-shell {
   min-height: 100vh;
-  padding: 48px 24px;
+  padding: 40px 24px 64px;
+  max-width: 1080px;
+  margin: 0 auto;
 }
 
 .app-header {
-  max-width: 720px;
-  margin: 0 auto;
+  margin-bottom: 28px;
 }
 
 .eyebrow {
@@ -29,4 +30,134 @@
   color: #3d4f66;
   font-size: 1.05rem;
   line-height: 1.5;
+}
+
+.trip-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #d5deea;
+  border-radius: 12px;
+}
+
+.trip-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #3d4f66;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.trip-form input,
+.trip-form select {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #c5d0de;
+  border-radius: 8px;
+  color: #122033;
+  font: inherit;
+  background: #ffffff;
+}
+
+.trip-form button {
+  grid-column: 1 / -1;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: #122033;
+  color: #f4f7fb;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trip-form button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.status {
+  margin: 16px 0 0;
+}
+
+.status.error {
+  color: #9b2c2c;
+}
+
+.warnings {
+  margin: 16px 0 0;
+  padding-left: 18px;
+  color: #8a5a00;
+}
+
+.route-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.route-card {
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid #d5deea;
+  border-radius: 12px;
+}
+
+.route-card.recommended {
+  border-color: #1f6feb;
+}
+
+.route-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.route-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.badge {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #e8f1ff;
+  color: #1f6feb;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.route-card dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.route-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.route-card dt {
+  color: #3d4f66;
+}
+
+.route-card dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .trip-form,
+  .route-cards {
+    grid-template-columns: 1fr;
+  }
 }
