@@ -1,0 +1,117 @@
+# API contract
+
+Base URL (local): `http://localhost:8000`
+
+All bodies are JSON. Times in responses are ISO-8601 with offset.
+
+Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
+
+## POST /api/plan
+
+### Request
+
+```json
+{
+  "origin": "Chicago, IL",
+  "destination": "Dallas, TX",
+  "departure_at": "2026-12-20T08:00:00",
+  "load_weight_lb": 36000,
+  "sample_interval_miles": 25
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `origin`, `destination` | Non-empty string, or `{ "lat": number, "lon": number, "label"?: string }` |
+| `departure_at` | ISO local datetime without requiring offset; interpreted in origin timezone |
+| `load_weight_lb` | Number `> 0` |
+| `sample_interval_miles` | `10` \| `25` \| `50` |
+
+### Response `200`
+
+```json
+{
+  "origin": { "label": "Chicago, Illinois, United States", "lat": 41.8781, "lon": -87.6298, "timezone": "America/Chicago" },
+  "destination": { "label": "Dallas, Texas, United States", "lat": 32.7767, "lon": -96.797, "timezone": "America/Chicago" },
+  "departure_at": "2026-12-20T08:00:00-06:00",
+  "load_weight_lb": 36000,
+  "sample_interval_miles": 25,
+  "recommended_route_id": "route-1",
+  "warnings": [],
+  "routes": [
+    {
+      "id": "route-1",
+      "label": "Route A",
+      "geometry": { "type": "LineString", "coordinates": [[-87.6298, 41.8781]] },
+      "distance_miles": 925.4,
+      "duration_seconds": 54120,
+      "eta": "2026-12-20T23:02:00-06:00",
+      "no_travel_miles": 0,
+      "severe_miles": 12.5,
+      "high_miles": 40.0,
+      "moderate_miles": 180.2,
+      "low_miles": 692.7,
+      "average_risk": 1.42,
+      "checkpoints": [
+        {
+          "mile": 0,
+          "lat": 41.8781,
+          "lon": -87.6298,
+          "arrival_at": "2026-12-20T08:00:00-06:00",
+          "wind_mph": 18.2,
+          "rain_in_hr": 0.0,
+          "snow_in_hr": 0.0,
+          "risk": "low",
+          "risk_drivers": ["wind"]
+        }
+      ]
+    }
+  ]
+}
+```
+
+`routes` is ordered by recommendation rank (best first). `recommended_route_id` is `routes[0].id` unless a warning says otherwise.
+
+### Errors
+
+| Status | When |
+| --- | --- |
+| 400 | Validation failure `{ "error": "...", "fields": { ... } }` |
+| 404 | Origin or destination could not be geocoded |
+| 422 | Routing API found no path |
+| 502 | Mapbox or Open-Meteo failed after retry |
+
+## POST /api/heatmap
+
+### Request
+
+```json
+{
+  "load_weight_lb": 36000,
+  "routes": [
+    { "id": "route-1", "geometry": { "type": "LineString", "coordinates": [] } }
+  ]
+}
+```
+
+### Response `200`
+
+```json
+{
+  "generated_at": "2026-12-19T15:00:00Z",
+  "hour_labels": ["2026-12-19T15:00:00Z", "2026-12-19T16:00:00Z"],
+  "points": [
+    {
+      "lat": 41.88,
+      "lon": -87.63,
+      "risk_by_hour": ["low", "low", "moderate"]
+    }
+  ]
+}
+```
+
+`risk_by_hour` has length 49 (hours 0 through 48 inclusive). The client slider indexes this array. No extra weather fetch is required when the slider moves.
+
+## GET /api/health
+
+`{ "ok": true }` for deploy checks.
