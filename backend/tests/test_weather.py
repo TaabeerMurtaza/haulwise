@@ -50,9 +50,10 @@ def test_fetch_hourly_normalizes_open_meteo_payload():
     response.json.return_value = payload
 
     with patch("apps.weather.client.requests.post", return_value=response) as post:
-        series_list = fetch_hourly([(-87.63, 41.88)])
+        series_list = fetch_hourly([(-87.63, 41.88)], forecast_days=6)
 
     assert post.called
+    assert post.call_args.kwargs["data"]["forecast_days"] == 6
     series = series_list[0]
     assert series.wind_mph == [20.0, 18.0]
     assert series.rain_in_hr == [0.10, 0.10]

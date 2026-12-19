@@ -23,7 +23,7 @@ Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
 | Field | Rules |
 | --- | --- |
 | `origin`, `destination` | Non-empty string, or `{ "lat": number, "lon": number, "label"?: string }` |
-| `departure_at` | ISO local datetime without requiring offset; interpreted in origin timezone |
+| `departure_at` | ISO local datetime without requiring offset; interpreted in origin timezone. Must be within 14 days from now. The trip must finish within 15 days from now. |
 | `load_weight_lb` | Number `> 0` |
 | `sample_interval_miles` | `10` \| `25` \| `50` |
 
@@ -76,7 +76,7 @@ Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
 
 | Status | When |
 | --- | --- |
-| 400 | Validation failure `{ "error": "...", "fields": { ... } }` |
+| 400 | Validation failure `{ "error": "...", "fields": { ... } }`, including a departure more than 14 days ahead or a trip that ends more than 15 days from now |
 | 404 | Origin or destination could not be geocoded |
 | 422 | Routing API found no path |
 | 502 | Mapbox or Open-Meteo failed after retry |

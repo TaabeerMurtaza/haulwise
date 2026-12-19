@@ -21,3 +21,9 @@ export function formatDateTime(value: string, timeZone?: string): string {
 export function formatMiles(value: number): string {
   return `${value.toFixed(1)} mi`;
 }
+
+export function departureMaxLocal(now = new Date()): string {
+  const limit = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${limit.getFullYear()}-${pad(limit.getMonth() + 1)}-${pad(limit.getDate())}T${pad(limit.getHours())}:${pad(limit.getMinutes())}`;
+}

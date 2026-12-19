@@ -155,6 +155,7 @@ describe("App", () => {
     expect(screen.getByLabelText("Origin")).toBeInTheDocument();
     expect(screen.getByLabelText("Destination")).toBeInTheDocument();
     expect(screen.getByLabelText("Departure")).toBeInTheDocument();
+    expect(screen.getByLabelText("Departure")).toHaveAttribute("max");
     expect(screen.getByLabelText("Load weight (lb)")).toBeInTheDocument();
     expect(screen.getByLabelText("Sample interval")).toBeInTheDocument();
   });
@@ -253,6 +254,31 @@ describe("App", () => {
 
     expect(
       await screen.findByText("Origin could not be geocoded"),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a forecast-window error visible after planning fails", async () => {
+    const user = userEvent.setup();
+    mockApi(
+      {
+        error:
+          "The trip must finish within 15 days from now. Weather outside that window can be inaccurate.",
+      },
+      false,
+    );
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
+    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
+    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
+    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(
+      await screen.findByText(
+        "The trip must finish within 15 days from now. Weather outside that window can be inaccurate.",
+      ),
     ).toBeInTheDocument();
   });
 });

@@ -13,6 +13,13 @@ from apps.routing.directions import DirectionsError, RawRoute, fetch_routes
 from apps.routing.geocode import GeocodeError, Place, geocode
 from apps.routing.geometry import Coord, corridor_grid, elapsed_seconds_at_miles, sample_checkpoints
 from apps.weather.client import fetch_hourly
+from apps.weather.horizon import (
+    DEPARTURE_LIMIT_MESSAGE,
+    FORECAST_LIMIT_MESSAGE,
+    arrival_limit,
+    departure_limit,
+    forecast_days_for,
+)
 from apps.weather.interpolate import hour_range, weather_at
 from apps.weather.timezone import timezone_name
 
@@ -42,6 +49,10 @@ def resolve_place(value) -> Place:
         except GeocodeError as exc:
             raise PlanError(str(exc), 404) from exc
     raise PlanError("Origin and destination are required", 400, {"location": "required"})
+
+
+def current_time() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _parse_departure(value: str, tz_name: str) -> datetime:
@@ -115,6 +126,9 @@ def build_plan(payload: dict) -> dict:
     origin_tz = timezone_name(origin.lat, origin.lon)
     destination_tz = timezone_name(destination.lat, destination.lon)
     departure = _parse_departure(data["departure_at"], origin_tz)
+    now = current_time()
+    if departure > departure_limit(now):
+        raise PlanError(DEPARTURE_LIMIT_MESSAGE, 400, {"departure_at": "too far ahead"})
 
     try:
         raw_routes = fetch_routes((origin.lon, origin.lat), (destination.lon, destination.lat))
@@ -134,8 +148,17 @@ def build_plan(payload: dict) -> dict:
         sampled.append((route, samples))
         all_coords.extend((sample.lon, sample.lat) for sample in samples)
 
+    latest_eta = max(
+        departure + timedelta(seconds=route.duration_seconds) for route, _samples in sampled
+    )
+    if latest_eta > arrival_limit(now):
+        raise PlanError(FORECAST_LIMIT_MESSAGE, 400, {"departure_at": "trip ends too late"})
+
     try:
-        weather_series = fetch_hourly(all_coords)
+        weather_series = fetch_hourly(
+            all_coords,
+            forecast_days=forecast_days_for(latest_eta, now),
+        )
     except Exception as exc:
         raise PlanError("Weather service failed", 502) from exc
 

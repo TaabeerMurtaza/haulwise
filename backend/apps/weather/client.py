@@ -43,14 +43,14 @@ def _as_series(payload: dict) -> HourlySeries:
     return HourlySeries(times=times, wind_mph=wind, rain_in_hr=rain, snow_in_hr=snow)
 
 
-def _post(coords: list[Coord]) -> list[dict]:
+def _post(coords: list[Coord], forecast_days: int) -> list[dict]:
     body = {
         "latitude": ",".join(str(lat) for _lon, lat in coords),
         "longitude": ",".join(str(lon) for lon, _lat in coords),
         "hourly": ",".join(HOURLY_FIELDS),
         "wind_speed_unit": "mph",
         "precipitation_unit": "inch",
-        "forecast_days": 3,
+        "forecast_days": forecast_days,
         "timezone": "GMT",
     }
     last_error: Exception | None = None
@@ -70,14 +70,15 @@ def _post(coords: list[Coord]) -> list[dict]:
     raise RuntimeError("weather service request failed") from last_error
 
 
-def fetch_hourly(coords: list[Coord]) -> list[HourlySeries]:
+def fetch_hourly(coords: list[Coord], forecast_days: int = 3) -> list[HourlySeries]:
     if not coords:
         return []
 
+    days = max(1, min(15, int(forecast_days)))
     series: list[HourlySeries] = []
     for start in range(0, len(coords), CHUNK_SIZE):
         chunk = coords[start : start + CHUNK_SIZE]
-        payloads = _post(chunk)
+        payloads = _post(chunk, days)
         if len(payloads) != len(chunk):
             raise RuntimeError("weather service returned an unexpected location count")
         series.extend(_as_series(payload) for payload in payloads)
