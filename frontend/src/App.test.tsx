@@ -174,14 +174,16 @@ describe("App", () => {
     expect(screen.getByLabelText("Sample interval")).toBeInTheDocument();
   });
 
-  it("sets the departure minimum to the current local datetime", () => {
+  it("sets the departure minimum to the next local minute", () => {
     const pad = (value: number) => String(value).padStart(2, "0");
     const localDateTime = (value: Date) =>
       `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+    const nextLocalMinute = (value: Date) =>
+      localDateTime(new Date(value.getTime() + 60 * 1000));
 
-    const before = localDateTime(new Date());
+    const before = nextLocalMinute(new Date());
     render(<App />);
-    const after = localDateTime(new Date());
+    const after = nextLocalMinute(new Date());
 
     const departure = screen.getByLabelText("Departure");
     expect([before, after]).toContain(departure.getAttribute("min"));

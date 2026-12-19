@@ -4,6 +4,7 @@ import requests
 
 from apps.risk.classify import effective_wind_mph
 from apps.routing.geometry import Coord
+from apps.weather.horizon import MAX_FORECAST_REQUEST_DAYS
 from apps.weather.interpolate import HourlySeries
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
@@ -74,7 +75,7 @@ def fetch_hourly(coords: list[Coord], forecast_days: int = 3) -> list[HourlySeri
     if not coords:
         return []
 
-    days = max(1, min(15, int(forecast_days)))
+    days = max(1, min(MAX_FORECAST_REQUEST_DAYS, int(forecast_days)))
     series: list[HourlySeries] = []
     for start in range(0, len(coords), CHUNK_SIZE):
         chunk = coords[start : start + CHUNK_SIZE]

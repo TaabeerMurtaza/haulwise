@@ -83,7 +83,7 @@ Error bodies are JSON: `{ "error": "...", "fields"?: { ... } }`. Expected failur
 | 400 | Validation failure `{ "error": "...", "fields": { ... } }`. A past departure returns `Departure must be in the future.` with field `departure_at`. Departure must also be within 14 days from now, and the trip must finish within 15 days from now. Same-city trips return `Origin and destination must be different places.` with field `destination`. Origin and destination closer than 0.5 miles count as the same place. |
 | 404 | Origin or destination could not be geocoded. A weak or nonsense Mapbox match returns `No geocoding match for {query}`. |
 | 422 | Routing API found no path |
-| 502 | Mapbox or Open-Meteo failed after retry. Timezone or weather lookup failure returns `{ "error": "Weather service failed" }`. |
+| 502 | Mapbox geocode or directions failed, or Open-Meteo timezone or hourly lookup failed. Mapbox geocode and directions are single requests. A geocode transport or HTTP failure returns `{ "error": "Geocoding service failed" }`. A directions failure returns `{ "error": "Routing service failed" }`. Open-Meteo timezone lookup and hourly fetch retry on 429 or 5xx, then return `{ "error": "Weather service failed" }` if they still fail. |
 
 ## POST /api/heatmap
 

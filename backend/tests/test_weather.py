@@ -2,9 +2,11 @@ from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
 import pytest
+import requests
 
 from apps.weather.client import fetch_hourly
 from apps.weather.interpolate import HourlySeries, weather_at
+from apps.weather.timezone import timezone_name
 
 
 SERIES = HourlySeries(
@@ -70,3 +72,59 @@ def test_fetch_hourly_normalizes_open_meteo_payload():
     assert series.wind_mph == [20.0, 18.0]
     assert series.rain_in_hr == [0.10, 0.10]
     assert series.snow_in_hr == [0.0, 0.5]
+
+
+def test_fetch_hourly_requests_sixteen_forecast_days():
+    payload = [
+        {
+            "hourly": {
+                "time": ["2026-12-20T08:00"],
+                "wind_speed_10m": [12.0],
+                "wind_gusts_10m": [20.0],
+                "rain": [0.0],
+                "showers": [0.0],
+                "snowfall": [0.0],
+            }
+        }
+    ]
+    response = Mock()
+    response.status_code = 200
+    response.raise_for_status.return_value = None
+    response.json.return_value = payload
+
+    with patch("apps.weather.client.requests.post", return_value=response) as post:
+        fetch_hourly([(-87.63, 41.88)], forecast_days=16)
+
+    assert post.call_args.kwargs["data"]["forecast_days"] == 16
+
+
+def _timezone_response(status_code: int, timezone: str | None = "America/Denver"):
+    response = Mock()
+    response.status_code = status_code
+    if status_code >= 400:
+        response.raise_for_status.side_effect = requests.HTTPError(response=response)
+    else:
+        response.raise_for_status.return_value = None
+    response.json.return_value = {"timezone": timezone}
+    return response
+
+
+def test_timezone_name_retries_after_429():
+    limited = _timezone_response(429)
+    ok = _timezone_response(200)
+
+    with patch("apps.weather.timezone.requests.get", side_effect=[limited, ok]) as get:
+        name = timezone_name(41.14, -104.82)
+
+    assert name == "America/Denver"
+    assert get.call_count == 2
+
+
+def test_timezone_name_raises_after_retrying_429():
+    limited = _timezone_response(429)
+
+    with patch("apps.weather.timezone.requests.get", return_value=limited) as get:
+        with pytest.raises(RuntimeError, match="weather service failed"):
+            timezone_name(41.14, -104.82)
+
+    assert get.call_count == 2

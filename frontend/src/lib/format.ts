@@ -28,7 +28,7 @@ function formatLocalDateTime(value: Date): string {
 }
 
 export function departureMinLocal(now = new Date()): string {
-  return formatLocalDateTime(now);
+  return formatLocalDateTime(new Date(now.getTime() + 60 * 1000));
 }
 
 export function departureMaxLocal(now = new Date()): string {

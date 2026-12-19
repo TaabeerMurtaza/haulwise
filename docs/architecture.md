@@ -6,7 +6,7 @@ Haulwise is a React + Django application. The browser collects trip inputs and r
 
 1. The driver picks origin and destination from place suggestions, or uses current location for the origin.
 2. The driver submits departure time, load weight, and sample interval.
-3. `POST /api/plan` uses the selected coordinates, or geocodes a typed place name, then requests three routes, samples checkpoints, fetches weather at each estimated arrival time, classifies risk, and ranks the routes. Departure must be in the future and within 14 days, and the trip must finish within 15 days. Origin and destination closer than 0.5 miles are rejected as the same place. A weak or nonsense Mapbox geocode is rejected. The weather request asks only for the forecast days needed to cover arrival, up to 15.
+3. `POST /api/plan` uses the selected coordinates, or geocodes a typed place name, then requests three routes, samples checkpoints, fetches weather at each estimated arrival time, classifies risk, and ranks the routes. Departure must be in the future and within 14 days, and the trip must finish within 15 days. Origin and destination closer than 0.5 miles are rejected as the same place. A weak or nonsense Mapbox geocode is rejected. The weather request asks only for the forecast days needed to cover arrival, including the next hour when interpolation needs it, up to 16. The trip must still finish within 15 days.
 4. The UI draws the routes, checkpoints, and summaries. Compare clears the previous trip, and the map refits to the new routes.
 5. `POST /api/heatmap` builds a corridor grid and returns hourly risk from one hour before departure through one hour after the latest arrival. The slider reads cached values and does not refetch.
 
@@ -32,7 +32,7 @@ Routing uses the Mapbox driving profile. Load weight is applied in the risk mode
 
 Classification, aggregation, geometry, and interpolation are pure Python and do not import Django.
 
-Expected plan failures return JSON `{ "error": "...", "fields"?: { ... } }`, never Django HTML. A past departure returns 400 with `Departure must be in the future.` Same-city trips return 400 with `Origin and destination must be different places.` A weak geocode returns 404 with `No geocoding match for {query}`. Timezone or weather lookup failure returns 502 with `Weather service failed`.
+Expected plan failures return JSON `{ "error": "...", "fields"?: { ... } }`, never Django HTML. A past departure returns 400 with `Departure must be in the future.` Same-city trips return 400 with `Origin and destination must be different places.` A weak geocode returns 404 with `No geocoding match for {query}`. A geocode transport or HTTP failure returns 502 with `Geocoding service failed`. Timezone or weather lookup failure returns 502 with `Weather service failed`.
 
 ## Frontend
 

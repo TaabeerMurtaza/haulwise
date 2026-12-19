@@ -57,6 +57,8 @@ def resolve_place(value) -> Place:
             return geocode(value.strip())
         except GeocodeError as exc:
             raise PlanError(str(exc), 404) from exc
+        except Exception as exc:
+            raise PlanError("Geocoding service failed", 502) from exc
     raise PlanError("Origin and destination are required", 400, {"location": "required"})
 
 

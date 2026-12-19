@@ -212,6 +212,25 @@ def test_plan_rejects_same_origin_and_destination(client):
 
 
 @pytest.mark.django_db
+def test_plan_returns_502_json_when_geocode_http_fails(client):
+    with (
+        patch(
+            "apps.routing.planner.current_time",
+            return_value=datetime(2026, 12, 19, 15, tzinfo=timezone.utc),
+        ),
+        patch(
+            "apps.routing.planner.geocode",
+            side_effect=requests.HTTPError("mapbox geocode failed"),
+        ),
+    ):
+        response = client.post("/api/plan", PLAN_PAYLOAD, format="json")
+
+    assert response.status_code == 502
+    assert "application/json" in response["Content-Type"]
+    assert "error" in response.json()
+
+
+@pytest.mark.django_db
 def test_plan_returns_502_when_timezone_lookup_fails(client):
     places = {
         "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
@@ -227,6 +246,38 @@ def test_plan_returns_502_when_timezone_lookup_fails(client):
         patch(
             "apps.routing.planner.timezone_name",
             side_effect=requests.HTTPError("timezone lookup failed"),
+        ),
+    ):
+        response = client.post("/api/plan", PLAN_PAYLOAD, format="json")
+
+    assert response.status_code == 502
+    assert "application/json" in response["Content-Type"]
+    assert response.json()["error"] == "Weather service failed"
+
+
+@pytest.mark.django_db
+def test_plan_returns_502_when_hourly_series_is_too_short(client):
+    places = {
+        "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
+        "Dallas, TX": Place("Dallas, Texas, United States", -96.7970, 32.7767),
+    }
+    routes = [
+        _raw_route(0, 54000),
+        _raw_route(1, 55000),
+        _raw_route(2, 56000),
+    ]
+
+    with (
+        patch(
+            "apps.routing.planner.current_time",
+            return_value=datetime(2026, 12, 19, 15, tzinfo=timezone.utc),
+        ),
+        patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
+        patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
+        patch("apps.routing.planner.fetch_routes", return_value=routes),
+        patch(
+            "apps.routing.planner.fetch_hourly",
+            side_effect=lambda coords, forecast_days=3: [_series(hours=2) for _ in coords],
         ),
     ):
         response = client.post("/api/plan", PLAN_PAYLOAD, format="json")
@@ -369,6 +420,81 @@ def test_plan_requests_forecast_days_through_arrival(client):
 
     assert response.status_code == 200
     assert captured["forecast_days"] == 3
+
+
+@pytest.mark.django_db
+def test_plan_requests_next_forecast_day_when_arrival_is_2330(client):
+    now = datetime(2026, 12, 19, 15, tzinfo=timezone.utc)
+    places = {
+        "Chicago, IL": Place("Chicago, Illinois, United States", -87.6298, 41.8781),
+        "Dallas, TX": Place("Dallas, Texas, United States", -96.7970, 32.7767),
+    }
+    # 08:00 America/Chicago on Dec 20 is 14:00 UTC; 33.5h later is Dec 21 23:30 UTC.
+    routes = [
+        _raw_route(0, 33.5 * 3600),
+        _raw_route(1, 33.5 * 3600),
+        _raw_route(2, 33.5 * 3600),
+    ]
+    captured: dict[str, int] = {}
+
+    def fake_weather(coords, forecast_days=3):
+        captured["forecast_days"] = forecast_days
+        return [_series(hours=120) for _ in coords]
+
+    with (
+        patch("apps.routing.planner.current_time", return_value=now),
+        patch("apps.routing.planner.geocode", side_effect=lambda query: places[query]),
+        patch("apps.routing.planner.timezone_name", return_value="America/Chicago"),
+        patch("apps.routing.planner.fetch_routes", return_value=routes),
+        patch("apps.routing.planner.fetch_hourly", side_effect=fake_weather),
+    ):
+        response = client.post("/api/plan", PLAN_PAYLOAD, format="json")
+
+    assert response.status_code == 200
+    assert captured["forecast_days"] == 4
+
+
+@pytest.mark.django_db
+def test_heatmap_requests_sixteen_forecast_days_on_last_arrival_date(client):
+    now = datetime(2026, 12, 19, 15, tzinfo=timezone.utc)
+    payload = {
+        "load_weight_lb": 36000,
+        "departure_at": "2027-01-03T12:00:00Z",
+        "routes": [
+            {
+                "id": "route-1",
+                "eta": "2027-01-03T14:00:00Z",
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[-87.6298, 41.8781], [-96.7970, 32.7767]],
+                },
+            }
+        ],
+    }
+    captured: dict[str, int] = {}
+
+    def fake_weather(coords, forecast_days=3):
+        captured["forecast_days"] = forecast_days
+        start = datetime(2026, 12, 19, 0, tzinfo=timezone.utc)
+        hours = 16 * 24
+        times = [start + timedelta(hours=offset) for offset in range(hours)]
+        series = HourlySeries(
+            times=times,
+            wind_mph=[12.0] * hours,
+            rain_in_hr=[0.0] * hours,
+            snow_in_hr=[0.0] * hours,
+        )
+        return [series for _ in coords]
+
+    with (
+        patch("apps.routing.planner.current_time", return_value=now),
+        patch("apps.routing.planner.fetch_hourly", side_effect=fake_weather),
+    ):
+        response = client.post("/api/heatmap", payload, format="json")
+
+    assert response.status_code == 200
+    assert captured["forecast_days"] == 16
+    assert response.json()["hour_labels"][-1] == "2027-01-03T15:00:00Z"
 
 
 @pytest.mark.django_db
