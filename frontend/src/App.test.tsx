@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -383,6 +383,7 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByText("Recommended")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Forecast hour")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Route B checkpoints" }),
     ).toBeInTheDocument();
@@ -398,6 +399,7 @@ describe("App", () => {
 
     expect(screen.getByRole("button", { name: "Planning…" })).toBeInTheDocument();
     expect(screen.queryByText("Recommended")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Forecast hour")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "Route B checkpoints" }),
     ).not.toBeInTheDocument();
@@ -407,6 +409,83 @@ describe("App", () => {
     expect(screen.queryByRole("region", { name: "Route map" })).not.toBeInTheDocument();
 
     resolveSecondPlan?.(PLAN_RESPONSE);
+    expect(await screen.findByText("Recommended")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Forecast hour")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Route B checkpoints" }),
+    ).toBeInTheDocument();
+  });
+
+  it("ignores a stale heatmap after a second Compare", async () => {
+    const user = userEvent.setup();
+    let heatmapCalls = 0;
+    let resolveFirstHeatmap: ((value: unknown) => void) | undefined;
+    let resolveSecondHeatmap: ((value: unknown) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input);
+        if (url.startsWith("/api/places")) {
+          return { ok: true, json: async () => ({ results: [] }) };
+        }
+        if (url === "/api/heatmap") {
+          heatmapCalls += 1;
+          if (heatmapCalls === 1) {
+            return {
+              ok: true,
+              json: () =>
+                new Promise((resolve) => {
+                  resolveFirstHeatmap = resolve;
+                }),
+            };
+          }
+          return {
+            ok: true,
+            json: () =>
+              new Promise((resolve) => {
+                resolveSecondHeatmap = resolve;
+              }),
+          };
+        }
+        return { ok: true, json: async () => PLAN_RESPONSE };
+      }),
+    );
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Origin"), "Cheyenne, WY");
+    await user.type(screen.getByLabelText("Destination"), "Denver, CO");
+    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
+    await user.clear(screen.getByLabelText("Load weight (lb)"));
+    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(await screen.findByText("Route B")).toBeInTheDocument();
+    expect(screen.getByText("Loading corridor weather…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compare routes" })).toBeEnabled();
+
+    await user.clear(screen.getByLabelText("Origin"));
+    await user.type(screen.getByLabelText("Origin"), "Seattle, WA");
+    await user.clear(screen.getByLabelText("Destination"));
+    await user.type(screen.getByLabelText("Destination"), "Portland, OR");
+    await user.click(screen.getByRole("button", { name: "Compare routes" }));
+
+    expect(await screen.findByText("Route B")).toBeInTheDocument();
+    expect(screen.getByText("Loading corridor weather…")).toBeInTheDocument();
+    expect(heatmapCalls).toBe(2);
+
+    await act(async () => {
+      resolveFirstHeatmap?.(HEATMAP_RESPONSE);
+    });
+
+    expect(screen.queryByLabelText("Forecast hour")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading corridor weather…")).toBeInTheDocument();
+    expect(screen.getByText("Route B")).toBeInTheDocument();
+
+    await act(async () => {
+      resolveSecondHeatmap?.(HEATMAP_RESPONSE);
+    });
+    expect(await screen.findByLabelText("Forecast hour")).toBeInTheDocument();
   });
 
   it("keeps the previous trip cleared when a second plan fails", async () => {

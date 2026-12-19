@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CheckpointList } from "../components/CheckpointList";
 import { HeatmapSlider } from "../components/HeatmapSlider";
 import { RouteCards } from "../components/RouteCards";
@@ -19,8 +19,10 @@ export function PlannerPage() {
   const [heatmapHour, setHeatmapHour] = useState(0);
   const [heatmapLoading, setHeatmapLoading] = useState(false);
   const [heatmapVisible, setHeatmapVisible] = useState(true);
+  const submitGeneration = useRef(0);
 
   async function handleSubmit(payload: PlanRequest) {
+    const generation = ++submitGeneration.current;
     setLoading(true);
     setError(null);
     setPlan(null);
@@ -32,6 +34,9 @@ export function PlannerPage() {
     setHeatmapVisible(true);
     try {
       const result = await requestPlan(payload);
+      if (generation !== submitGeneration.current) {
+        return;
+      }
       setPlan(result);
       setSelectedRouteId(result.recommended_route_id);
       setLoading(false);
@@ -45,17 +50,28 @@ export function PlannerPage() {
             geometry: route.geometry,
           })),
         });
+        if (generation !== submitGeneration.current) {
+          return;
+        }
         setHeatmap(heatmapResult);
       } catch (caught) {
+        if (generation !== submitGeneration.current) {
+          return;
+        }
         setHeatmapError(
           caught instanceof Error
             ? caught.message
             : "Unable to load the corridor heatmap.",
         );
       } finally {
-        setHeatmapLoading(false);
+        if (generation === submitGeneration.current) {
+          setHeatmapLoading(false);
+        }
       }
     } catch (caught) {
+      if (generation !== submitGeneration.current) {
+        return;
+      }
       setPlan(null);
       setSelectedRouteId(null);
       setError(caught instanceof Error ? caught.message : "Unable to plan this trip.");
