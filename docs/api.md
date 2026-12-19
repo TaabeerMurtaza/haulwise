@@ -22,8 +22,8 @@ Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
 
 | Field | Rules |
 | --- | --- |
-| `origin`, `destination` | Non-empty string, or `{ "lat": number, "lon": number, "label"?: string }` |
-| `departure_at` | ISO local datetime without requiring offset; interpreted in origin timezone. Must be within 14 days from now. The trip must finish within 15 days from now. |
+| `origin`, `destination` | Non-empty string, or `{ "lat": number, "lon": number, "label"?: string }`. Origin and destination must be different places. Locations closer than 0.5 miles count as the same place. |
+| `departure_at` | ISO local datetime without requiring offset; interpreted in origin timezone. Must be in the future and within 14 days from now. The trip must finish within 15 days from now. |
 | `load_weight_lb` | Number `> 0` |
 | `sample_interval_miles` | `10` \| `25` \| `50` |
 
@@ -72,14 +72,18 @@ Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
 
 `routes` is ordered by recommendation rank (best first). `recommended_route_id` is `routes[0].id` unless a warning says otherwise.
 
+When `sample_interval_miles` is `50`, `warnings` includes `50-mile sampling can miss short weather events. Use 10 or 25 miles for a closer check.`
+
 ### Errors
+
+Error bodies are JSON: `{ "error": "...", "fields"?: { ... } }`. Expected failures return JSON, never Django HTML.
 
 | Status | When |
 | --- | --- |
-| 400 | Validation failure `{ "error": "...", "fields": { ... } }`, including a departure more than 14 days ahead or a trip that ends more than 15 days from now |
-| 404 | Origin or destination could not be geocoded |
+| 400 | Validation failure `{ "error": "...", "fields": { ... } }`. A past departure returns `Departure must be in the future.` with field `departure_at`. Departure must also be within 14 days from now, and the trip must finish within 15 days from now. Same-city trips return `Origin and destination must be different places.` with field `destination`. Origin and destination closer than 0.5 miles count as the same place. |
+| 404 | Origin or destination could not be geocoded. A weak or nonsense Mapbox match returns `No geocoding match for {query}`. |
 | 422 | Routing API found no path |
-| 502 | Mapbox or Open-Meteo failed after retry |
+| 502 | Mapbox or Open-Meteo failed after retry. Timezone or weather lookup failure returns `{ "error": "Weather service failed" }`. |
 
 ## POST /api/heatmap
 

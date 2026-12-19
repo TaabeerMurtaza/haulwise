@@ -6,8 +6,8 @@ Haulwise is a React + Django application. The browser collects trip inputs and r
 
 1. The driver picks origin and destination from place suggestions, or uses current location for the origin.
 2. The driver submits departure time, load weight, and sample interval.
-3. `POST /api/plan` uses the selected coordinates, or geocodes a typed place name, then requests three routes, samples checkpoints, fetches weather at each estimated arrival time, classifies risk, and ranks the routes. Departure must be within 14 days, and the trip must finish within 15 days. The weather request asks only for the forecast days needed to cover arrival, up to 15.
-4. The UI draws the routes, checkpoints, and summaries.
+3. `POST /api/plan` uses the selected coordinates, or geocodes a typed place name, then requests three routes, samples checkpoints, fetches weather at each estimated arrival time, classifies risk, and ranks the routes. Departure must be in the future and within 14 days, and the trip must finish within 15 days. Origin and destination closer than 0.5 miles are rejected as the same place. A weak or nonsense Mapbox geocode is rejected. The weather request asks only for the forecast days needed to cover arrival, up to 15.
+4. The UI draws the routes, checkpoints, and summaries. Compare clears the previous trip, and the map refits to the new routes.
 5. `POST /api/heatmap` builds a corridor grid and returns hourly risk from one hour before departure through one hour after the latest arrival. The slider reads cached values and does not refetch.
 
 ## Services
@@ -32,6 +32,8 @@ Routing uses the Mapbox driving profile. Load weight is applied in the risk mode
 
 Classification, aggregation, geometry, and interpolation are pure Python and do not import Django.
 
+Expected plan failures return JSON `{ "error": "...", "fields"?: { ... } }`, never Django HTML. A past departure returns 400 with `Departure must be in the future.` Same-city trips return 400 with `Origin and destination must be different places.` A weak geocode returns 404 with `No geocoding match for {query}`. Timezone or weather lookup failure returns 502 with `Weather service failed`.
+
 ## Frontend
 
 Single planner page:
@@ -43,9 +45,11 @@ Single planner page:
 
 The Mapbox public token is used only for map tiles. Routing and weather credentials stay on the server.
 
+Compare clears the previous trip results while the next plan loads. The map refits to the new routes. If an API response is HTML, the UI shows the existing fallback messages.
+
 ## Sampling
 
-Checkpoints are placed at mile 0, every N miles, and at the destination. N is 10, 25, or 50. Arrival time uses Mapbox step durations when available, otherwise uniform speed from total duration and distance.
+Checkpoints are placed at mile 0, every N miles, and at the destination. N is 10, 25, or 50. Arrival time uses Mapbox step durations when available, otherwise uniform speed from total duration and distance. A 50-mile interval adds the warning `50-mile sampling can miss short weather events. Use 10 or 25 miles for a closer check.`
 
 ## Heatmap
 
