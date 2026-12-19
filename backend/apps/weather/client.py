@@ -45,9 +45,9 @@ def _as_series(payload: dict) -> HourlySeries:
 
 def _post(coords: list[Coord]) -> list[dict]:
     body = {
-        "latitude": [lat for _lon, lat in coords],
-        "longitude": [lon for lon, _lat in coords],
-        "hourly": list(HOURLY_FIELDS),
+        "latitude": ",".join(str(lat) for _lon, lat in coords),
+        "longitude": ",".join(str(lon) for lon, _lat in coords),
+        "hourly": ",".join(HOURLY_FIELDS),
         "wind_speed_unit": "mph",
         "precipitation_unit": "inch",
         "forecast_days": 3,
@@ -56,7 +56,7 @@ def _post(coords: list[Coord]) -> list[dict]:
     last_error: Exception | None = None
     for _attempt in range(2):
         try:
-            response = requests.post(OPEN_METEO_URL, json=body, timeout=30)
+            response = requests.post(OPEN_METEO_URL, data=body, timeout=30)
             if response.status_code in {429, 500, 502, 503, 504}:
                 last_error = requests.HTTPError(response=response)
                 continue
