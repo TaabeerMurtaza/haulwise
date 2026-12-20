@@ -4,6 +4,7 @@
 !.env.example
 task/
 .local/
+.superpowers/
 __pycache__/
 *.pyc
 .venv/
