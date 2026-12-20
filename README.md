@@ -2,6 +2,8 @@
 
 Weather-aware truck routing. Haulwise helps a driver compare three routes using weather risk, load weight, and travel time, then recommends the safest option.
 
+**Live app:** [https://haulwise-lake.vercel.app/](https://haulwise-lake.vercel.app/)
+
 The app takes origin, destination, departure date/time, and load weight. Origin and destination use place autocomplete, and origin can use the current location. Origin and destination must be different places. Departure is read in the origin time zone, must be in the future, and can be up to 14 days ahead. The trip must finish within 15 days. Haulwise samples weather along each route at the truck’s estimated arrival time, scores checkpoints with wind, rain, snow, and load rules, and shows the result on a map with a fluid corridor heatmap for the trip window.
 
 The first screen is prefilled with Chicago to Dallas, tomorrow at 08:00, and a 36,000 lb load so Compare routes works immediately.

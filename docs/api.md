@@ -2,6 +2,8 @@
 
 Base URL (local): `http://localhost:8080`
 
+Hosted app: [https://haulwise-lake.vercel.app/](https://haulwise-lake.vercel.app/)
+
 All bodies are JSON. Times in responses are ISO-8601 with offset.
 
 Risk class enum: `low` | `moderate` | `high` | `severe` | `no_travel`
