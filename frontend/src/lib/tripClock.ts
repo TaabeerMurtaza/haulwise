@@ -9,19 +9,32 @@ export interface RoutePoint {
 }
 
 export function hourIndexFor(hourLabels: string[], instant: string): number {
+  if (hourLabels.length === 0) {
+    return 0;
+  }
+
   const target = new Date(instant).getTime();
-  let best = 0;
-  let bestDelta = Number.POSITIVE_INFINITY;
+  const first = new Date(hourLabels[0]).getTime();
+  if (target <= first) {
+    return 0;
+  }
 
-  hourLabels.forEach((label, index) => {
-    const delta = Math.abs(new Date(label).getTime() - target);
-    if (delta < bestDelta) {
-      best = index;
-      bestDelta = delta;
+  const lastIndex = hourLabels.length - 1;
+  const last = new Date(hourLabels[lastIndex]).getTime();
+  if (target >= last) {
+    return lastIndex;
+  }
+
+  for (let index = 1; index < hourLabels.length; index += 1) {
+    const previous = new Date(hourLabels[index - 1]).getTime();
+    const next = new Date(hourLabels[index]).getTime();
+    if (target <= next) {
+      const span = next - previous;
+      return span === 0 ? index : index - 1 + (target - previous) / span;
     }
-  });
+  }
 
-  return best;
+  return lastIndex;
 }
 
 export function tripProgress(

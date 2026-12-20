@@ -12,16 +12,15 @@ const ROUTE = [
 ];
 
 describe("tripClock", () => {
-  it("finds the slider hour closest to departure and arrival", () => {
+  it("places departure and arrival on the slider without snapping to the nearest hour", () => {
     const labels = [
-      "2026-12-20T13:00:00Z",
-      "2026-12-20T14:00:00Z",
-      "2026-12-20T15:00:00Z",
-      "2026-12-21T05:00:00Z",
+      "2026-12-22T13:00:00Z",
+      "2026-12-22T14:00:00Z",
+      "2026-12-22T15:00:00Z",
     ];
 
-    expect(hourIndexFor(labels, "2026-12-20T08:00:00-06:00")).toBe(1);
-    expect(hourIndexFor(labels, "2026-12-20T23:10:00-06:00")).toBe(3);
+    expect(hourIndexFor(labels, "2026-12-22T08:00:00-06:00")).toBe(1);
+    expect(hourIndexFor(labels, "2026-12-22T07:57:00-06:00")).toBeCloseTo(0.95);
   });
 
   it("keeps the truck at the origin before departure and at the destination after arrival", () => {

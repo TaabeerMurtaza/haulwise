@@ -68,14 +68,14 @@ export function HeatmapSlider({
           <button
             type="button"
             style={{ left: markOffset(startHour, hourCount) }}
-            onClick={() => onChange(startHour)}
+            onClick={() => onChange(Math.round(startHour))}
           >
             Start
           </button>
           <button
             type="button"
             style={{ left: markOffset(endHour, hourCount) }}
-            onClick={() => onChange(endHour)}
+            onClick={() => onChange(Math.round(endHour))}
           >
             End
           </button>

@@ -531,6 +531,10 @@ def test_heatmap_returns_trip_window_hours_and_weather(client):
     assert body["hour_labels"][0] == "2026-12-20T13:00:00Z"
     assert body["hour_labels"][-1] == "2026-12-21T06:00:00Z"
     assert len(body["hour_labels"]) == 18
+    arrival = datetime.fromisoformat(body["arrival_at"])
+    last_hour = datetime.fromisoformat(body["hour_labels"][-1].replace("Z", "+00:00"))
+    margin = last_hour - arrival
+    assert timedelta(hours=1) <= margin < timedelta(hours=2)
     assert body["points"]
     point = body["points"][0]
     assert len(point["risk_by_hour"]) == 18
@@ -570,3 +574,41 @@ def test_heatmap_starts_at_the_current_hour_when_departure_is_soon(client):
 
     assert response.status_code == 200
     assert response.json()["hour_labels"][0] == "2026-12-19T15:00:00Z"
+
+
+@pytest.mark.django_db
+def test_heatmap_keeps_at_least_one_hour_after_a_late_arrival(client):
+    now = datetime(2026, 12, 19, 15, tzinfo=timezone.utc)
+    payload = {
+        "load_weight_lb": 36000,
+        "departure_at": "2026-12-20T08:00:00-06:00",
+        "routes": [
+            {
+                "id": "route-1",
+                "eta": "2026-12-20T23:57:00-06:00",
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[-87.6298, 41.8781], [-96.7970, 32.7767]],
+                },
+            }
+        ],
+    }
+
+    with (
+        patch("apps.routing.planner.current_time", return_value=now),
+        patch(
+            "apps.routing.planner.fetch_hourly",
+            side_effect=lambda coords, forecast_days=3: [
+                _series() for _ in coords
+            ],
+        ),
+    ):
+        response = client.post("/api/heatmap", payload, format="json")
+
+    assert response.status_code == 200
+    body = response.json()
+    arrival = datetime.fromisoformat(body["arrival_at"])
+    last_hour = datetime.fromisoformat(body["hour_labels"][-1].replace("Z", "+00:00"))
+    margin = last_hour - arrival
+    assert body["hour_labels"][-1] == "2026-12-21T07:00:00Z"
+    assert timedelta(hours=1) <= margin < timedelta(hours=2)

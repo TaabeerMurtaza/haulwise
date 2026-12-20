@@ -70,9 +70,12 @@ def weather_at(series: HourlySeries, when: datetime) -> WeatherAtTime:
 
 def hours_between(start: datetime, end: datetime) -> list[datetime]:
     cursor = _as_utc(start).replace(minute=0, second=0, microsecond=0)
-    last = _as_utc(end).replace(minute=0, second=0, microsecond=0)
+    last = _as_utc(end)
+    last_hour = last.replace(minute=0, second=0, microsecond=0)
+    if last_hour < last:
+        last_hour += timedelta(hours=1)
     hours: list[datetime] = []
-    while cursor <= last:
+    while cursor <= last_hour:
         hours.append(cursor)
         cursor += timedelta(hours=1)
     return hours

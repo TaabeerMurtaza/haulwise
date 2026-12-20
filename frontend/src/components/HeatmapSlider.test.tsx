@@ -71,4 +71,29 @@ describe("HeatmapSlider", () => {
     expect(onChange).toHaveBeenNthCalledWith(1, 1);
     expect(onChange).toHaveBeenNthCalledWith(2, 16);
   });
+
+  it("places the end mark at the arrival instant instead of the nearest hour", () => {
+    const onChange = vi.fn();
+
+    render(
+      <HeatmapSlider
+        hour={0}
+        hourCount={18}
+        hourLabel="Dec 19, 1:00 PM UTC"
+        startHour={1}
+        endHour={15.95}
+        onChange={onChange}
+      />,
+    );
+
+    expect(screen.getByTestId("slider-end-tick")).toHaveStyle({
+      left: `${(15.95 / 17) * 100}%`,
+    });
+    expect(screen.getByRole("button", { name: "End" })).toHaveStyle({
+      left: `${(15.95 / 17) * 100}%`,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    expect(onChange).toHaveBeenCalledWith(16);
+  });
 });

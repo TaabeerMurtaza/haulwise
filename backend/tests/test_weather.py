@@ -5,7 +5,7 @@ import pytest
 import requests
 
 from apps.weather.client import fetch_hourly
-from apps.weather.interpolate import HourlySeries, weather_at
+from apps.weather.interpolate import HourlySeries, hours_between, weather_at
 from apps.weather.timezone import timezone_name
 
 
@@ -128,3 +128,13 @@ def test_timezone_name_raises_after_retrying_429():
             timezone_name(41.14, -104.82)
 
     assert get.call_count == 2
+
+
+def test_hours_between_covers_the_full_end_instant():
+    start = datetime(2026, 12, 22, 13, 0, tzinfo=timezone.utc)
+    end = datetime(2026, 12, 22, 14, 57, tzinfo=timezone.utc)
+
+    hours = hours_between(start, end)
+
+    assert hours[0] == start
+    assert hours[-1] == datetime(2026, 12, 22, 15, 0, tzinfo=timezone.utc)
