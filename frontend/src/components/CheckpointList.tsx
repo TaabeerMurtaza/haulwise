@@ -33,6 +33,9 @@ export function CheckpointList({
                 {" · "}
                 {formatDateTime(checkpoint.arrival_at, timeZone)}
               </p>
+              {checkpoint.risk !== "low" && checkpoint.risk_drivers.length ? (
+                <p>Driven by {checkpoint.risk_drivers.join(", ")}</p>
+              ) : null}
               <p>
                 <span>{checkpoint.wind_mph.toFixed(1)} mph</span>
                 {" · "}

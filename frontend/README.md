@@ -11,4 +11,4 @@ npm test
 npm run build
 ```
 
-The dev server proxies `/api` to `http://localhost:8080`.
+The dev server proxies `/api` to `http://localhost:8080`. Set `VITE_MAPBOX_TOKEN` in `.env` for map tiles.

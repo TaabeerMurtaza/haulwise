@@ -1,3 +1,10 @@
+"""Classify checkpoint weather and apply load overrides.
+
+Wind uses the higher of sustained speed and gusts. Rain and snow tables share
+endpoints; the next band starts at each shared value, so 1.00 in/hr rain and
+3.0 in/hr snow stay Severe. Load rules apply only to wind.
+"""
+
 from typing import Literal
 
 RiskClass = Literal["low", "moderate", "high", "severe", "no_travel"]

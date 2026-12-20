@@ -22,6 +22,9 @@ describe("HeatmapSlider", () => {
     expect(screen.getByLabelText("Forecast hour")).toHaveValue("0");
     expect(screen.getByLabelText("Forecast hour")).toHaveAttribute("max", "17");
     expect(screen.getByText("Hour 0 · Dec 19, 1:00 PM UTC")).toBeInTheDocument();
+    expect(
+      screen.getByText(/one hour before departure through one hour after/i),
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Forecast hour"), {
       target: { value: "1" },

@@ -1,3 +1,9 @@
+"""HTTP views for plan, heatmap, place search, and health.
+
+PlanError and PlaceSearchError become JSON bodies. Expected failures never
+return Django HTML.
+"""
+
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response

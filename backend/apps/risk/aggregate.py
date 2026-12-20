@@ -1,3 +1,9 @@
+"""Summarize route risk miles and rank routes.
+
+Each segment inherits the worse of its two checkpoint classes. Ranking prefers
+fewest No Travel miles, then Severe, High, average risk, and travel time.
+"""
+
 from dataclasses import dataclass
 
 from apps.risk.classify import RiskClass, worse_risk

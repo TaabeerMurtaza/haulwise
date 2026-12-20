@@ -1,3 +1,5 @@
+/** Format helpers for trip times, distances, and the departure picker. */
+
 export function formatDuration(totalSeconds: number): string {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.round((totalSeconds % 3600) / 60);
@@ -34,4 +36,12 @@ export function departureMinLocal(now = new Date()): string {
 export function departureMaxLocal(now = new Date()): string {
   const limit = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
   return formatLocalDateTime(limit);
+}
+
+/** Tomorrow at 08:00 local, which stays inside the future-departure rule. */
+export function sampleDepartureLocal(now = new Date()): string {
+  const sample = new Date(now);
+  sample.setDate(sample.getDate() + 1);
+  sample.setHours(8, 0, 0, 0);
+  return formatLocalDateTime(sample);
 }

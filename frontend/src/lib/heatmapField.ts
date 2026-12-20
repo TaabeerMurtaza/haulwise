@@ -1,3 +1,5 @@
+/** Blend corridor samples into a continuous risk field for the map overlay. */
+
 import { RISK_COLOR } from "./risk";
 import type { HeatmapPoint, RiskClass, RouteResult } from "./types";
 

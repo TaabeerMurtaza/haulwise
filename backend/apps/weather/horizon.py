@@ -1,3 +1,9 @@
+"""Forecast-window limits and the Open-Meteo day count needed for a trip.
+
+Arrival must stay within 15 days. The weather request may ask for 16 days so
+interpolation still has a sample after a late ETA.
+"""
+
 from datetime import datetime, timedelta, timezone
 
 MAX_FORECAST_DAYS = 15

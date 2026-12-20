@@ -1,3 +1,10 @@
+"""Build a ranked trip plan and a corridor heatmap.
+
+The planner geocodes places, fetches routes, samples weather at each checkpoint
+ETA, classifies risk, and returns JSON-ready payloads. Expected failures raise
+PlanError so the HTTP views can return a JSON error body.
+"""
+
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -107,6 +114,7 @@ def validate_plan_payload(payload: dict) -> dict:
 
 
 def _risk_drivers(wind_mph: float, rain_in_hr: float, snow_in_hr: float, load_lb: float) -> list[str]:
+    """Return every hazard whose class equals the checkpoint's worst class."""
     wind_class = apply_load_rules(classify_wind(wind_mph), wind_mph, load_lb)
     rain_class = classify_rain(rain_in_hr)
     snow_class = classify_snow(snow_in_hr)

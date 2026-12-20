@@ -72,6 +72,14 @@ export function RouteCards({
                   <dt>High</dt>
                   <dd>{formatMiles(route.high_miles)}</dd>
                 </div>
+                <div>
+                  <dt>Moderate</dt>
+                  <dd>{formatMiles(route.moderate_miles)}</dd>
+                </div>
+                <div>
+                  <dt>Low</dt>
+                  <dd>{formatMiles(route.low_miles)}</dd>
+                </div>
               </dl>
             </button>
           </article>

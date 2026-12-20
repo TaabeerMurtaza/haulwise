@@ -1,3 +1,5 @@
+/** Browser API helpers. HTML or empty error bodies use the fallback messages. */
+
 import type {
   ApiError,
   HeatmapRequest,

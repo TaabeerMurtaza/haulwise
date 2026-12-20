@@ -30,7 +30,7 @@ Routing uses the Mapbox driving profile. Load weight is applied in the risk mode
 | `apps.weather` | Open-Meteo client and ETA interpolation |
 | `apps.risk` | Classification, load rules, aggregation, ranking |
 
-Classification, aggregation, geometry, and interpolation are pure Python and do not import Django.
+Classification, aggregation, geometry, and interpolation are pure Python and do not import Django. Module notes at the top of those files describe the ranking, sampling, and interpolation rules.
 
 Expected plan failures return JSON `{ "error": "...", "fields"?: { ... } }`, never Django HTML. A past departure returns 400 with `Departure must be in the future.` Same-city trips return 400 with `Origin and destination must be different places.` A weak geocode returns 404 with `No geocoding match for {query}`. A geocode transport or HTTP failure returns 502 with `Geocoding service failed`. Timezone or weather lookup failure returns 502 with `Weather service failed`.
 

@@ -1,3 +1,5 @@
+/** Map a trip instant onto the heatmap hour list and the selected route. */
+
 import { milesBetween } from "./heatmapField";
 
 export interface RoutePoint {

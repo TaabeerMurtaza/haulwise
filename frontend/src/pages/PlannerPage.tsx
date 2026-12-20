@@ -1,3 +1,5 @@
+/** Planner page: submit a trip, ignore stale responses, and render the result. */
+
 import { useRef, useState } from "react";
 import { CheckpointList } from "../components/CheckpointList";
 import { HeatmapSlider } from "../components/HeatmapSlider";
@@ -153,6 +155,11 @@ export function PlannerPage() {
               {heatmapError}
             </p>
           ) : null}
+          <p className="ranking-note">
+            The recommended route has the fewest No Travel miles, then the
+            fewest Severe miles, then the fewest High miles, then the lowest
+            average risk, then the shortest travel time.
+          </p>
           <RouteCards
             routes={plan.routes}
             recommendedRouteId={plan.recommended_route_id}

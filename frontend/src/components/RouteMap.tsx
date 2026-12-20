@@ -1,3 +1,5 @@
+/** Map of ranked routes, risk checkpoints, and the corridor heatmap overlay. */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Map, {
   Layer,

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { PlaceField } from "./PlaceField";
-import { departureMaxLocal, departureMinLocal } from "../lib/format";
+import { departureMaxLocal, departureMinLocal, sampleDepartureLocal } from "../lib/format";
 import type { PlaceSuggestion, PlanLocation, PlanRequest, SampleInterval } from "../lib/types";
 
 interface TripFormProps {
@@ -19,13 +19,13 @@ function toPlanLocation(
 }
 
 export function TripForm({ disabled, onSubmit }: TripFormProps) {
-  const [origin, setOrigin] = useState("");
-  const [destination, setDestination] = useState("");
+  const [origin, setOrigin] = useState("Chicago, IL");
+  const [destination, setDestination] = useState("Dallas, TX");
   const [originPlace, setOriginPlace] = useState<PlaceSuggestion | null>(null);
   const [destinationPlace, setDestinationPlace] =
     useState<PlaceSuggestion | null>(null);
-  const [departureAt, setDepartureAt] = useState("");
-  const [loadWeight, setLoadWeight] = useState("");
+  const [departureAt, setDepartureAt] = useState(sampleDepartureLocal);
+  const [loadWeight, setLoadWeight] = useState("36000");
   const [interval, setInterval] = useState<SampleInterval>(25);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -79,9 +79,13 @@ export function TripForm({ disabled, onSubmit }: TripFormProps) {
           min={departureMinLocal()}
           max={departureMaxLocal()}
           onChange={(event) => setDepartureAt(event.target.value)}
+          aria-describedby="departure-hint"
           required
         />
       </label>
+      <p id="departure-hint" className="field-hint">
+        Departure is interpreted in the origin time zone.
+      </p>
       <label>
         Load weight (lb)
         <input

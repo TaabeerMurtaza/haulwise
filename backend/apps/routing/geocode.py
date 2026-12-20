@@ -1,3 +1,9 @@
+"""Geocode a typed place name with Mapbox and reject weak matches.
+
+A feature is accepted when relevance is at least 0.8, or when every query token
+of length 4 or more appears in the returned place name.
+"""
+
 from dataclasses import dataclass
 from urllib.parse import quote
 

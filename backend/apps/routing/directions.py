@@ -1,3 +1,9 @@
+"""Fetch up to three distinct driving routes from Mapbox.
+
+If alternatives are not distinct enough, the client retries with motorways
+excluded and then with perpendicular via-points.
+"""
+
 import math
 from dataclasses import dataclass
 

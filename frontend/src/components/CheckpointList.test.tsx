@@ -50,6 +50,8 @@ describe("CheckpointList", () => {
     expect(screen.getByText("Low")).toBeInTheDocument();
     expect(screen.getByText("High")).toBeInTheDocument();
     expect(screen.getByText("18.2 mph")).toBeInTheDocument();
+    expect(screen.getByText("Driven by wind")).toBeInTheDocument();
+    expect(screen.getAllByText(/Driven by/)).toHaveLength(1);
     expect(screen.getByText("0.12 in/hr rain")).toBeInTheDocument();
     expect(screen.getByText(/Dec 20, 8:00 AM/)).toBeInTheDocument();
   });

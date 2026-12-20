@@ -43,6 +43,27 @@
   overflow: visible;
 }
 
+.field-hint {
+  grid-column: 1 / -1;
+  margin: -8px 0 0;
+  color: #5b6b80;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.ranking-note {
+  margin: 16px 0 0;
+  color: #3d4f66;
+  line-height: 1.5;
+}
+
+.heatmap-window-note {
+  margin: 0 0 12px;
+  color: #5b6b80;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
 .trip-form label,
 .place-field label {
   display: flex;

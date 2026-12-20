@@ -1,3 +1,5 @@
+"""Look up an IANA timezone from Open-Meteo for origin-local departure times."""
+
 import requests
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"

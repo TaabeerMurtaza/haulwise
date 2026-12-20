@@ -1,3 +1,5 @@
+"""Photon place search and reverse labels for the trip form."""
+
 from dataclasses import dataclass
 
 import requests

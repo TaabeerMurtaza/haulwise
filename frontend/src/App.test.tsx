@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { sampleDepartureLocal } from "./lib/format";
 
 vi.mock("./components/RouteMap", () => ({
   RouteMap: ({
@@ -153,6 +154,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+async function replaceField(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  value: string,
+) {
+  const field = screen.getByLabelText(label);
+  await user.clear(field);
+  await user.type(field, value);
+}
+
+async function fillTrip(
+  user: ReturnType<typeof userEvent.setup>,
+  origin: string,
+  destination: string,
+) {
+  await replaceField(user, "Origin", origin);
+  await replaceField(user, "Destination", destination);
+  await replaceField(user, "Departure", sampleDepartureLocal());
+  await replaceField(user, "Load weight (lb)", "36000");
+}
+
 describe("App", () => {
   it("renders the Haulwise product heading", () => {
     render(<App />);
@@ -172,6 +194,18 @@ describe("App", () => {
     expect(screen.getByLabelText("Departure")).toHaveAttribute("min");
     expect(screen.getByLabelText("Load weight (lb)")).toBeInTheDocument();
     expect(screen.getByLabelText("Sample interval")).toBeInTheDocument();
+  });
+
+  it("starts with a sample trip that can be compared immediately", () => {
+    render(<App />);
+
+    expect(screen.getByLabelText("Origin")).toHaveValue("Chicago, IL");
+    expect(screen.getByLabelText("Destination")).toHaveValue("Dallas, TX");
+    expect(screen.getByLabelText("Load weight (lb)")).toHaveValue(36000);
+    expect(screen.getByLabelText("Departure")).toHaveValue(sampleDepartureLocal());
+    expect(
+      screen.getByText(/Departure is interpreted in the origin time zone/i),
+    ).toBeInTheDocument();
   });
 
   it("sets the departure minimum to the next local minute", () => {
@@ -198,15 +232,16 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
-    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.clear(screen.getByLabelText("Load weight (lb)"));
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Chicago, IL", "Dallas, TX");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByText("Route B")).toBeInTheDocument();
     expect(screen.getByText("Recommended")).toBeInTheDocument();
+    expect(screen.getByText(/fewest No Travel miles/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/one hour before departure through one hour after/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText("180.0 mi")).toBeInTheDocument();
     expect(screen.getByText("Route A")).toBeInTheDocument();
     expect(screen.getByText(/Dec 20, 11:00 PM/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Route map" })).toBeInTheDocument();
@@ -233,10 +268,7 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
-    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Chicago, IL", "Dallas, TX");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     await screen.findByRole("heading", { name: "Route B checkpoints" });
@@ -255,10 +287,7 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
-    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Chicago, IL", "Dallas, TX");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     await screen.findByRole("heading", { name: "Route B checkpoints" });
@@ -295,10 +324,7 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
-    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Chicago, IL", "Dallas, TX");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByText("Loading corridor weather…")).toBeInTheDocument();
@@ -312,10 +338,7 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
-    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Chicago, IL", "Dallas, TX");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByLabelText("Forecast hour")).toBeInTheDocument();
@@ -347,10 +370,7 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Nowhere");
-    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Nowhere", "Dallas, TX");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(
@@ -394,11 +414,7 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Cheyenne, WY");
-    await user.type(screen.getByLabelText("Destination"), "Denver, CO");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.clear(screen.getByLabelText("Load weight (lb)"));
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Cheyenne, WY", "Denver, CO");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByText("Recommended")).toBeInTheDocument();
@@ -410,10 +426,8 @@ describe("App", () => {
       screen.getByText("Wind may slow the recommended route."),
     ).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText("Origin"));
-    await user.type(screen.getByLabelText("Origin"), "Seattle, WA");
-    await user.clear(screen.getByLabelText("Destination"));
-    await user.type(screen.getByLabelText("Destination"), "Portland, OR");
+    await replaceField(user, "Origin", "Seattle, WA");
+    await replaceField(user, "Destination", "Portland, OR");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(screen.getByRole("button", { name: "Planning…" })).toBeInTheDocument();
@@ -472,21 +486,15 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Cheyenne, WY");
-    await user.type(screen.getByLabelText("Destination"), "Denver, CO");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.clear(screen.getByLabelText("Load weight (lb)"));
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Cheyenne, WY", "Denver, CO");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByText("Route B")).toBeInTheDocument();
     expect(screen.getByText("Loading corridor weather…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Compare routes" })).toBeEnabled();
 
-    await user.clear(screen.getByLabelText("Origin"));
-    await user.type(screen.getByLabelText("Origin"), "Seattle, WA");
-    await user.clear(screen.getByLabelText("Destination"));
-    await user.type(screen.getByLabelText("Destination"), "Portland, OR");
+    await replaceField(user, "Origin", "Seattle, WA");
+    await replaceField(user, "Destination", "Portland, OR");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByText("Route B")).toBeInTheDocument();
@@ -533,17 +541,12 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Cheyenne, WY");
-    await user.type(screen.getByLabelText("Destination"), "Denver, CO");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.clear(screen.getByLabelText("Load weight (lb)"));
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Cheyenne, WY", "Denver, CO");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(await screen.findByText("Recommended")).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText("Origin"));
-    await user.type(screen.getByLabelText("Origin"), "Nowhere");
+    await replaceField(user, "Origin", "Nowhere");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(
@@ -568,10 +571,7 @@ describe("App", () => {
 
     render(<App />);
 
-    await user.type(screen.getByLabelText("Origin"), "Chicago, IL");
-    await user.type(screen.getByLabelText("Destination"), "Dallas, TX");
-    await user.type(screen.getByLabelText("Departure"), "2026-12-20T08:00");
-    await user.type(screen.getByLabelText("Load weight (lb)"), "36000");
+    await fillTrip(user, "Chicago, IL", "Dallas, TX");
     await user.click(screen.getByRole("button", { name: "Compare routes" }));
 
     expect(

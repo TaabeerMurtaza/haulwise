@@ -1,3 +1,9 @@
+"""Interpolate hourly weather to a checkpoint arrival time.
+
+Times outside the series raise ValueError. The planner turns that into a JSON
+502 instead of reusing the first or last hour.
+"""
+
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 

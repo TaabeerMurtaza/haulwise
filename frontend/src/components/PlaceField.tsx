@@ -1,3 +1,5 @@
+/** Place autocomplete with optional current-location origin. */
+
 import { useEffect, useId, useState } from "react";
 import { reversePlace, searchPlaces } from "../lib/api";
 import type { PlaceSuggestion } from "../lib/types";

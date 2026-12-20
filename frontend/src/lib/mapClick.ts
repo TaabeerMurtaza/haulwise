@@ -1,3 +1,5 @@
+/** Pick a route id from a Mapbox click, preferring an unselected overlap. */
+
 interface ClickFeature {
   layer?: { id?: string };
   properties?: Record<string, unknown> | null;

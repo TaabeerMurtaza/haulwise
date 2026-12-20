@@ -1,3 +1,9 @@
+"""Route geometry helpers: sampling, ETA interpolation, and corridor grids.
+
+Checkpoint miles use haversine distance along the Mapbox line. Arrival time
+uses step durations when they are present, otherwise uniform speed.
+"""
+
 import math
 from dataclasses import dataclass
 

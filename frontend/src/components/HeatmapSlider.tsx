@@ -1,3 +1,5 @@
+/** Trip-window forecast slider with start and end marks. */
+
 interface HeatmapSliderProps {
   hour: number;
   hourCount: number;
@@ -30,6 +32,10 @@ export function HeatmapSlider({
           Hour {hour} · {hourLabel}
         </p>
       </div>
+      <p className="heatmap-window-note">
+        The slider covers the trip window, from one hour before departure
+        through one hour after the latest arrival.
+      </p>
       <label>
         Forecast hour
         <span className="heatmap-slider-control">

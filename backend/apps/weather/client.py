@@ -1,3 +1,9 @@
+"""Fetch hourly Open-Meteo weather for route checkpoints and the corridor.
+
+Requests use mph and inches. precipitation_unit=inch also returns snowfall in
+inches. Gusts are folded into effective wind before classification.
+"""
+
 from datetime import datetime, timezone
 
 import requests
